@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { retrieveRawInitData } from '@tma.js/sdk-react';
 import './styles.css';
 
 const tiles = [
@@ -16,6 +18,33 @@ const tiles = [
 ];
 
 export default function App() {
+  useEffect(() => {
+    try {
+      // 1️⃣ Пытаемся получить raw initData через tma.js
+      const initDataRaw = retrieveRawInitData();
+
+      if (!initDataRaw) {
+        return;
+      }
+
+const body = new URLSearchParams();
+body.append('initData', initDataRaw);
+
+fetch('https://6366854496a5.ngrok-free.app/auth/telegram', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  },
+  body: body.toString(),
+})
+
+
+
+    } catch (err) {
+      console.log('Telegram SDK error: ' + String(err));
+    }
+  }, []);
+
   return (
     <div className="page">
       <div className="shell">
@@ -37,7 +66,12 @@ export default function App() {
         </div>
 
         <div className="cta-row">
-          <a className="btn" href="http://localhost:3000" target="_blank" rel="noreferrer">
+          <a
+            className="btn"
+            href="https://circles-hydraulic-cigarette-salvador.trycloudflare.com"
+            target="_blank"
+            rel="noreferrer"
+          >
             Открыть привет от бэка
           </a>
           <span className="hint">

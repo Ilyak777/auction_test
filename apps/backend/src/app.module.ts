@@ -13,6 +13,11 @@ import { QueueModule } from './queue/queue.module';
 import { MongoModule } from './database/mongo.module';
 import { RedisModule } from './database/redis.module';
 import { TxTestModule } from './tx-test/tx-test.module';
+import { AuthModule } from './auth/auth.module';
+import { WalletModule } from './wallet/wallet.module';
+import { LedgerModule } from './ledger/ledger.module';
+import { FinanceModule } from './finance/finance.module';
+import { WsModule } from './ws/ws.module';
 
 @Module({
   imports: [
@@ -31,6 +36,11 @@ import { TxTestModule } from './tx-test/tx-test.module';
     QueueModule,
     HealthModule,
     TxTestModule,
+    AuthModule,
+    WalletModule,
+    LedgerModule,
+    FinanceModule,
+    WsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

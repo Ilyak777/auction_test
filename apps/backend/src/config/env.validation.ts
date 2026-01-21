@@ -9,6 +9,8 @@ export const validationSchema = Joi.object({
     .pattern(/^mongodb(\+srv)?:\/\/.+$/)
     .message('MONGO_URI must start with mongodb:// or mongodb+srv://'),
   MONGO_DB: Joi.string().default('auction'),
+  JWT_SECRET: Joi.string().required(),
+  TELEGRAM_BOT_TOKEN: Joi.string().required(),
   REDIS_URL: Joi.string().uri({ scheme: ['redis', 'rediss'] }),
   REDIS_HOST: Joi.string().default('127.0.0.1'),
   REDIS_PORT: Joi.number().default(6379),
