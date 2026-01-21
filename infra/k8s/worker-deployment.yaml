@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auction-worker
+  labels:
+    app: auction-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auction-worker
+  template:
+    metadata:
+      labels:
+        app: auction-worker
+    spec:
+      containers:
+        - name: worker
+          image: your-registry/auction-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mongo-uri
+                  key: uri
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
