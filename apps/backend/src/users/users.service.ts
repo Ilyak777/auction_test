@@ -39,4 +39,8 @@ export class UsersService {
   markTelegramBlocked(tgId: string) {
     return this.userRepository.markTelegramBlocked(tgId);
   }
+
+  findManyByIds(ids: string[]) {
+    return this.userRepository.findManyByIds(ids);
+  }
 }

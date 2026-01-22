@@ -12,22 +12,29 @@ import { IsNumber, IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 import { StatusQueryDto } from './dto/status-query.dto';
 import { AuctionStatus } from './schema/auction.schema';
+import { ApiBearerAuth, ApiBody, ApiProperty, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 class BidDto {
+  @ApiProperty({ type: Number, example: 100 })
   @Type(() => Number)
   @IsNumber()
   amount!: number;
+  @ApiProperty({ type: String, required: false, example: 'bid-uuid-1' })
   @IsOptional()
   @IsString()
   idempotencyKey?: string;
 }
 
+@ApiTags('auction')
+@ApiBearerAuth()
 @Controller('auction')
 export class AuctionController {
   constructor(private readonly auctionService: AuctionService) {}
 
   @UseGuards(JwtAuthGuard, BannedGuard)
   @Get()
+  @ApiQuery({ name: 'status', required: false, enum: AuctionStatus })
+  @ApiResponse({ status: 200 })
   async list(@Query() query: StatusQueryDto) {
     const status = query.status ?? AuctionStatus.ACTIVE;
     return this.auctionService.listAuctions(status);
@@ -35,6 +42,7 @@ export class AuctionController {
 
   @UseGuards(JwtAuthGuard, BannedGuard)
   @Get(':id')
+  @ApiResponse({ status: 200 })
   async get(@Param('id') id: string) {
     const item = await this.auctionService.getAuction(id);
     return item ?? {};
@@ -42,6 +50,7 @@ export class AuctionController {
 
   @UseGuards(JwtAuthGuard, BannedGuard)
   @Get(':id/results')
+  @ApiResponse({ status: 200 })
   async results(@Param('id') id: string) {
     return this.auctionService.getResults(id);
   }
@@ -49,6 +58,8 @@ export class AuctionController {
   @UseGuards(JwtAuthGuard, BannedGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPERADMIN)
   @Post()
+  @ApiBody({ type: CreateAuctionDto })
+  @ApiResponse({ status: 201 })
   async create(@Body() body: CreateAuctionDto) {
     return this.auctionService.createAuction({
       title: body.title,
@@ -63,6 +74,8 @@ export class AuctionController {
 
   @UseGuards(JwtAuthGuard, BannedGuard)
   @Post(':id/bid')
+  @ApiBody({ type: BidDto })
+  @ApiResponse({ status: 201 })
   async bid(@Param('id') id: string, @Body() body: BidDto, @Req() req: Request) {
     const user = req.user as UserDocument;
     return this.auctionService.placeBid({

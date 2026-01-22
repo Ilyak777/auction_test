@@ -1,4 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BannedGuard } from '../auth/guards/banned.guard';
 import { UsersService } from './users.service';
@@ -13,6 +14,8 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller()
 @UseGuards(JwtAuthGuard, BannedGuard)
+@ApiTags('users')
+@ApiBearerAuth()
 export class UsersController {
   constructor(
     private readonly users: UsersService,
@@ -23,6 +26,7 @@ export class UsersController {
   ) {}
 
   @Get('me/profile')
+  @ApiResponse({ status: 200 })
   async profile(@Req() req: Request) {
     const user = req.user as any;
     const userId = new Types.ObjectId(user.sub || user.id);
@@ -49,6 +53,7 @@ export class UsersController {
   }
 
   @Get('me/participation')
+  @ApiResponse({ status: 200 })
   async participationList(
     @Req() req: Request,
     @Query() query: PaginationDto,
@@ -62,6 +67,7 @@ export class UsersController {
   }
 
   @Get('me/wins')
+  @ApiResponse({ status: 200 })
   async winsList(
     @Req() req: Request,
     @Query() query: PaginationDto,

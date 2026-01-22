@@ -25,36 +25,44 @@ import { ConfigService } from '@nestjs/config';
 import { AUCTION_QUEUE } from '../auction/constants';
 import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ApiBearerAuth, ApiBody, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 class LoadTestPayload {
+  @ApiProperty({ required: false, example: 'https://api.example.com' })
   @IsOptional()
   @IsString()
   baseUrl?: string;
 
+  @ApiProperty({ required: false, example: 500 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   usersCount?: number;
 
+  @ApiProperty({ required: false, example: 200 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   maxConcurrentUsers?: number;
 
+  @ApiProperty({ required: false, example: 5 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   bidsPerUser?: number;
 
+  @ApiProperty({ required: false, example: 0.7 })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   participationRatio?: number;
 
+  @ApiProperty({ required: false, example: '5m' })
   @IsOptional()
   @IsString()
   duration?: string;
 
+  @ApiProperty({ required: false, example: false })
   @IsOptional()
   @Type(() => Boolean)
   @IsBoolean()
@@ -62,14 +70,18 @@ class LoadTestPayload {
 }
 
 class TestAuthPayload {
+  @ApiProperty({ example: '1024361351' })
   @IsString()
   tgId!: string;
 
+  @ApiProperty({ required: false, example: 'test_user' })
   @IsOptional()
   @IsString()
   username?: string;
 }
 
+@ApiTags('admin')
+@ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, BannedGuard, RolesGuard)
 @Roles('ADMIN', 'SUPERADMIN')
@@ -86,6 +98,8 @@ export class AdminController {
 
   @Post('test/auth')
   @Roles()
+  @ApiBody({ type: TestAuthPayload })
+  @ApiResponse({ status: 200 })
   async testAuth(@Body() body: TestAuthPayload) {
     if (!body?.tgId) {
       throw new HttpException('tgId required', HttpStatus.BAD_REQUEST);
@@ -110,6 +124,7 @@ export class AdminController {
 
   @Get('test/auctions')
   @Roles()
+  @ApiResponse({ status: 200 })
   async testAuctions() {
     const snapshot = await this.auctions.getSnapshot();
     const filtered = snapshot.filter((a: any) =>
@@ -127,6 +142,8 @@ export class AdminController {
   }
 
   @Post('load-test/start')
+  @ApiBody({ type: LoadTestPayload })
+  @ApiResponse({ status: 200 })
   async startLoad(@Body() body: LoadTestPayload, @Req() req: Request) {
     const baseUrl =
       (body.baseUrl || process.env.BASE_URL || process.env.APP_URL || '').trim() ||
@@ -161,6 +178,8 @@ export class AdminController {
   }
 
   @Post('load-test/status')
+  @ApiBody({ schema: { properties: { id: { type: 'string' } } } })
+  @ApiResponse({ status: 200 })
   async loadStatus(@Body('id') id: string) {
     const job = await this.loadTests.getJob(id);
     if (!job) {

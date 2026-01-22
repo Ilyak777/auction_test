@@ -339,10 +339,14 @@ export class AuctionService {
           endsAt: auction.roundEndsAt,
         });
 
+        const participantIds = totals.map((t: any) => t._id.toString());
+        const users = await this.users.findManyByIds(participantIds);
+        const userMap = new Map(users.map((u: any) => [u._id.toString(), u]));
+
         const winnersDetailed = [];
         let rank = 1;
         for (const w of winners) {
-          const user = await this.users.findById(w.toString());
+          const user = userMap.get(w.toString());
           const total = totals.find((t: any) => t._id.toString() === w.toString())?.total ?? 0;
           winnersDetailed.push({
             userId: w,
@@ -362,6 +366,30 @@ export class AuctionService {
           totalBids: totals.reduce((acc: number, t: any) => acc + (t.total ?? 0), 0),
           session,
         });
+
+        const winnerTgIds = winnersDetailed.map((w: any) => w.tgId).filter(Boolean) as string[];
+        const loserTgIds = participantIds
+          .filter((id) => !winners.some((w) => w.toString() === id))
+          .map((id) => userMap.get(id)?.tgId)
+          .filter(Boolean) as string[];
+
+        for (const win of winnersDetailed) {
+          if (win.tgId) {
+            await this.telegram.notifyUser(win.tgId, 'WIN', {
+              title: auction.title,
+              round,
+            });
+          }
+        }
+        if (loserTgIds.length) {
+          for (const tgId of loserTgIds) {
+            await this.telegram.notifyUser(tgId, 'ROUND_FINISHED', {
+              title: auction.title,
+              round,
+              winnerTgIds,
+            });
+          }
+        }
 
         for (const winId of winners) {
           const winnerTotal =
@@ -394,11 +422,6 @@ export class AuctionService {
             Math.max(0, nextEnds.getTime() - Date.now()),
           );
         }
-
-        const winUsers = winners.length
-          ? await Promise.all(winners.map((w) => this.users.findById(w.toString())))
-          : [];
-        const winnerTgIds = winUsers.map((u) => u?.tgId).filter(Boolean) as string[];
 
         await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
           type: 'ROUND_FINISHED',
