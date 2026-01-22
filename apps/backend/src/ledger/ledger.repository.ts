@@ -36,4 +36,29 @@ export class LedgerRepository {
       throw err;
     }
   }
+
+  async aggregateReserveByAuction(auctionId: string) {
+    const rows = await this.ledgerModel.aggregate([
+      { $match: { refId: auctionId } },
+      {
+        $group: {
+          _id: '$userId',
+          balance: {
+            $sum: {
+              $switch: {
+                branches: [
+                  { case: { $eq: ['$type', 'RESERVE'] }, then: '$amount' },
+                  { case: { $eq: ['$type', 'UNRESERVE'] }, then: { $multiply: ['$amount', -1] } },
+                  { case: { $eq: ['$type', 'DEBIT_RESERVED'] }, then: { $multiply: ['$amount', -1] } },
+                ],
+                default: 0,
+              },
+            },
+          },
+        },
+      },
+      { $match: { balance: { $gt: 0 } } },
+    ]);
+    return rows.map((r) => ({ userId: r._id as Types.ObjectId, amount: r.balance as number }));
+  }
 }

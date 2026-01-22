@@ -14,6 +14,11 @@ export enum UserStatus {
   BANNED = 'BANNED',
 }
 
+export enum TelegramStatus {
+  OK = 'OK',
+  BLOCKED = 'BLOCKED',
+}
+
 @Schema({ timestamps: true })
 export class User {
   @Prop({ type: String, required: true, unique: true, index: true })
@@ -36,6 +41,9 @@ export class User {
 
   @Prop({ type: String, enum: UserStatus, default: UserStatus.ACTIVE, index: true })
   status!: UserStatus;
+
+  @Prop({ type: String, enum: TelegramStatus, default: TelegramStatus.OK, index: true })
+  tgStatus!: TelegramStatus;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

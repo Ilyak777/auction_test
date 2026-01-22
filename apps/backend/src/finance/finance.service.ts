@@ -7,6 +7,7 @@ import { UserDocument } from '../users/user.schema';
 import { RedisClientType } from 'redis';
 import { Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from '../database/redis.constants';
+import { RedisPubSubService } from '../redis/redis-pubsub.service';
 
 const INITIAL_BALANCE = 10_000;
 
@@ -17,6 +18,7 @@ export class FinanceService {
     private readonly walletRepo: WalletRepository,
     private readonly ledgerRepo: LedgerRepository,
     @Inject(REDIS_CLIENT) private readonly redis: RedisClientType,
+    private readonly pubsub: RedisPubSubService,
   ) {}
 
   async initWalletIfNeeded(user: UserDocument, idempotencyKey: string) {
@@ -179,6 +181,9 @@ export class FinanceService {
 
   async getWalletCached(userId: Types.ObjectId) {
     const cacheKey = this.walletKey(userId);
+    if (!this.redis.isOpen) {
+      return this.walletRepo.findByUserId(userId);
+    }
     try {
       const cached = await this.redis.get(cacheKey);
       if (cached) return JSON.parse(cached);
@@ -190,8 +195,16 @@ export class FinanceService {
     return wallet;
   }
 
+  async ensureWallet(userId: Types.ObjectId, idempotencyKey = 'ws-snapshot') {
+    const existing = await this.walletRepo.findByUserId(userId);
+    if (existing) return existing;
+    const userDoc = { _id: userId } as any;
+    return this.initWalletIfNeeded(userDoc, idempotencyKey);
+  }
+
   private async updateWalletCache(userId: Types.ObjectId, wallet: any) {
     if (!wallet) return;
+    if (!this.redis.isOpen) return;
     const cacheKey = this.walletKey(userId);
     try {
       await this.redis.set(cacheKey, JSON.stringify({ balance: wallet.balance, reserved: wallet.reserved }), {
@@ -202,20 +215,46 @@ export class FinanceService {
 
   private async publishWalletUpdate(userId: Types.ObjectId, wallet: any) {
     if (!wallet) return;
-    if (!this.redis.isOpen) return;
-    try {
-      await this.redis.publish(`wallet:update:${userId.toString()}`, JSON.stringify(wallet));
-    } catch (_) {}
+    await this.pubsub.publish(`wallet:update:${userId.toString()}`, wallet);
   }
 
   private async publishAuctionUpdate(auctionId: string) {
-    if (!this.redis.isOpen) return;
-    try {
-      await this.redis.publish(`auction:update:${auctionId}`, JSON.stringify({ auctionId }));
-    } catch (_) {}
+    await this.pubsub.publish(`auction:update:${auctionId}`, { auctionId });
   }
 
   private walletKey(userId: Types.ObjectId) {
     return `wallet:${userId.toString()}`;
+  }
+
+  async unreserveByAuction(auctionId: string, userIds: Types.ObjectId[]) {
+    if (!userIds.length) return;
+    const aggregates = await this.ledgerRepo.aggregateReserveByAuction(auctionId);
+    const map = new Map<string, number>();
+    for (const row of aggregates) {
+      map.set(row.userId.toString(), row.amount);
+    }
+    for (const userId of userIds) {
+      const amount = map.get(userId.toString());
+      if (!amount || amount <= 0) continue;
+      const session = await this.connection.startSession();
+      try {
+        await session.withTransaction(async () => {
+          await this.walletRepo.incBalanceAndReserve(userId, amount, -amount, session);
+          await this.ledgerRepo.append(
+            userId,
+            'UNRESERVE',
+            amount,
+            `auction:${auctionId}:finalize:${userId.toString()}`,
+            auctionId,
+            session,
+          );
+          const updated = await this.walletRepo.findByUserId(userId);
+          await this.updateWalletCache(userId, updated);
+          await this.publishWalletUpdate(userId, updated);
+        });
+      } finally {
+        await session.endSession();
+      }
+    }
   }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "load-test-runner",
+  "version": "0.0.1",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node runner.js"
+  },
+  "dependencies": {
+    "mongoose": "^8.5.2",
+    "dotenv": "^16.4.5"
+  }
+}

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { User, UserDocument, UserRole, UserStatus } from './user.schema';
+import { User, UserDocument, UserRole, UserStatus, TelegramStatus } from './user.schema';
 
 @Injectable()
 export class UserRepository {
@@ -36,5 +36,25 @@ export class UserRepository {
 
   findByTelegramId(tgId: string): Promise<UserDocument | null> {
     return this.userModel.findOne({ tgId }).exec();
+  }
+
+  async markTelegramBlocked(tgId: string) {
+    await this.userModel
+      .updateOne({ tgId }, { $set: { tgStatus: TelegramStatus.BLOCKED } })
+      .exec();
+  }
+
+  async fetchTelegramChunk(afterId?: string, limit = 1000) {
+    const query: any = { status: UserStatus.ACTIVE, tgStatus: { $ne: TelegramStatus.BLOCKED } };
+    if (afterId) {
+      query._id = { $gt: afterId };
+    }
+    const rows = await this.userModel
+      .find(query, { tgId: 1 })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .lean()
+      .exec();
+    return rows;
   }
 }

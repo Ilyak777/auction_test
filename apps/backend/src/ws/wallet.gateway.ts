@@ -4,46 +4,58 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Inject, OnModuleInit } from '@nestjs/common';
 import { Server } from 'socket.io';
-import { RedisClientType, createClient } from 'redis';
-import { REDIS_CLIENT } from '../database/redis.constants';
+import { RedisPubSubService } from '../redis/redis-pubsub.service';
+import { FinanceService } from '../finance/finance.service';
+import { Types } from 'mongoose';
 
-@WebSocketGateway({ cors: { origin: '*' } })
-export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit {
+@WebSocketGateway({ cors: { origin: true, credentials: true } })
+export class WalletGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
 
-  private subscriber!: RedisClientType;
+  private subscribed = false;
 
-  constructor(@Inject(REDIS_CLIENT) private readonly redis: RedisClientType) {}
-
-  async onModuleInit() {
-    try {
-      if (!this.redis.isOpen) {
-        return;
-      }
-      this.subscriber = this.redis.duplicate();
-      await this.subscriber.connect();
-      await this.subscriber.pSubscribe('wallet:update:*', (message, channel) => {
-        const userId = channel.split(':').pop();
-        this.server.to(`wallet:${userId}`).emit('wallet:update', JSON.parse(message));
-      });
-    } catch (e) {
-      // fail-soft: if Redis pubsub unavailable, do not block app start
-      // eslint-disable-next-line no-console
-      console.error('WalletGateway redis pubsub init failed', e);
-    }
-  }
+  constructor(
+    private readonly pubsub: RedisPubSubService,
+    private readonly financeService: FinanceService,
+  ) {}
 
   handleConnection(client: any) {
     const userId = client.handshake.query.userId;
+    if (!this.subscribed) {
+      this.subscribed = true;
+      this.bootstrapSubscriber();
+    }
     if (userId) {
       client.join(`wallet:${userId}`);
+      setImmediate(() => this.pushSnapshot(String(userId)));
     }
   }
 
   handleDisconnect(client: any) {
     client.leaveAll();
+  }
+
+  private bootstrapSubscriber() {
+    this.pubsub.subscribe('wallet:update:*', (payload, channel) => {
+      const userId = channel.split(':').pop();
+      if (!userId) return;
+      this.server.to(`wallet:${userId}`).emit('wallet:update', payload);
+    });
+  }
+
+  private async pushSnapshot(userId: string) {
+    try {
+      const wallet = await this.financeService.ensureWallet(new Types.ObjectId(userId));
+      if (wallet) {
+        const payload = { balance: wallet.balance, reserved: wallet.reserved };
+        await this.pubsub.publish(`wallet:update:${userId}`, payload);
+        this.server.to(`wallet:${userId}`).emit('wallet:update', payload);
+      }
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('WalletGateway pushSnapshot error', e);
+    }
   }
 }

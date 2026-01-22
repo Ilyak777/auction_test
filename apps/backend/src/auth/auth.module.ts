@@ -6,11 +6,15 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
+import { FinanceModule } from '../finance/finance.module';
+import { RedisPubSubModule } from '../redis/redis-pubsub.module';
 
 @Module({
   imports: [
     ConfigModule,
     UsersModule,
+    FinanceModule,
+    RedisPubSubModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

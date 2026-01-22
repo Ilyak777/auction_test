@@ -4,45 +4,52 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Inject, OnModuleInit } from '@nestjs/common';
 import { Server } from 'socket.io';
-import { RedisClientType } from 'redis';
-import { REDIS_CLIENT } from '../database/redis.constants';
+import { RedisPubSubService } from '../redis/redis-pubsub.service';
+import { AuctionService } from '../auction/auction.service';
 
-@WebSocketGateway({ cors: { origin: '*' } })
-export class AuctionGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit {
+@WebSocketGateway({ cors: { origin: true, credentials: true } })
+export class AuctionGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
+  private subscribed = false;
 
-  private subscriber!: RedisClientType;
-
-  constructor(@Inject(REDIS_CLIENT) private readonly redis: RedisClientType) {}
-
-  async onModuleInit() {
-    try {
-      if (!this.redis.isOpen) {
-        return;
-      }
-      this.subscriber = this.redis.duplicate();
-      await this.subscriber.connect();
-      await this.subscriber.pSubscribe('auction:update:*', (message, channel) => {
-        const auctionId = channel.split(':').pop();
-        this.server.to(`auction:${auctionId}`).emit('auction:update', JSON.parse(message));
-      });
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error('AuctionGateway redis pubsub init failed', e);
-    }
-  }
+  constructor(
+    private readonly pubsub: RedisPubSubService,
+    private readonly auctionService: AuctionService,
+  ) {}
 
   handleConnection(client: any) {
     const auctionId = client.handshake.query.auctionId;
     if (auctionId) {
       client.join(`auction:${auctionId}`);
     }
+    setImmediate(() => this.sendSnapshot(client));
+    if (!this.subscribed) {
+      this.subscribed = true;
+      this.bootstrapSubscriber();
+    }
   }
 
   handleDisconnect(client: any) {
     client.leaveAll();
+  }
+
+  private bootstrapSubscriber() {
+    this.pubsub.subscribe('auction:update:*', (payload, channel) => {
+      const auctionId = channel.split(':').pop();
+      if (!auctionId) return;
+      this.server.to(`auction:${auctionId}`).emit('auction:update', payload);
+    });
+  }
+
+  private async sendSnapshot(client: any) {
+    try {
+      const snapshot = await this.auctionService.getSnapshot();
+      client.emit('auction:list', snapshot);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('AuctionGateway snapshot error', e);
+    }
   }
 }

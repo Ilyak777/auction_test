@@ -31,4 +31,12 @@ export class UsersService {
   isAdmin(user: User): boolean {
     return user.role === UserRole.ADMIN || user.role === UserRole.SUPERADMIN;
   }
+
+  fetchTelegramChunk(afterId?: string, limit = 1000) {
+    return this.userRepository.fetchTelegramChunk(afterId, limit);
+  }
+
+  markTelegramBlocked(tgId: string) {
+    return this.userRepository.markTelegramBlocked(tgId);
+  }
 }

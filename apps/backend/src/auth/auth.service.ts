@@ -2,8 +2,11 @@ import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/c
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
-import { verifyTelegramInitData } from './telegram.util';
+import { verifyTelegramInitData } from './util/telegram.util';
 import { UserDocument, UserRole, UserStatus } from '../users/user.schema';
+import { FinanceService } from '../finance/finance.service';
+import { RedisPubSubService } from '../redis/redis-pubsub.service';
+import { log } from 'node:console';
 
 interface TelegramUserPayload {
   id: number;
@@ -19,6 +22,8 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly financeService: FinanceService,
+    private readonly pubsub: RedisPubSubService,
   ) {}
 
   async loginWithTelegram(initData: string) {
@@ -50,15 +55,24 @@ export class AuthService {
       throw new ForbiddenException('User banned');
     }
 
-    const accessToken = await this.signToken(user);
+    const wallet = await this.financeService.initWalletIfNeeded(user, `auth:${user._id.toString()}`);
+    if (wallet) {
+      await this.pubsub.publish(`wallet:update:${user._id.toString()}`, {
+        balance: wallet.balance,
+        reserved: wallet.reserved,
+      });
+    }
 
+    const accessToken = await this.signRawToken(user);
+    console.log(accessToken);
+    
     return {
       accessToken,
       user: this.serializeUser(user),
     };
   }
 
-  private async signToken(user: UserDocument) {
+  async signRawToken(user: UserDocument) {
     const payload = {
       sub: user._id.toString(),
       tgId: user.tgId,
