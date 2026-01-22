@@ -19,7 +19,7 @@ import { UsersModule } from '../users/users.module';
         },
         prefix: config.get<string>('queue.prefix'),
         limiter: {
-          max: Number(process.env.TELEGRAM_RATE_MAX ?? 25),
+          max: Number(process.env.TELEGRAM_RATE_MAX ?? 15),
           duration: 1000,
         },
       }),
@@ -28,6 +28,6 @@ import { UsersModule } from '../users/users.module';
     forwardRef(() => UsersModule),
   ],
   providers: [TelegramService, TelegramProducer, TelegramProcessor],
-  exports: [TelegramProducer],
+  exports: [TelegramProducer, TelegramService],
 })
 export class TelegramModule {}

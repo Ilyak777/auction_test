@@ -10,6 +10,8 @@ import { UserAuctionParticipation, UserAuctionParticipationSchema } from '../auc
 import { AuctionRoundResult, AuctionRoundResultSchema } from '../auction/schema/auction-round-result.schema';
 import { UserParticipationRepository } from '../auction/repository/user-participation.repository';
 import { AuctionRoundResultRepository } from '../auction/repository/auction-round-result.repository';
+import { AuctionBid, AuctionBidSchema } from '../auction/schema/auction-bid.schema';
+import { AuctionBidRepository } from '../auction/repository/auction-bid.repository';
 
 @Module({
   imports: [
@@ -17,11 +19,18 @@ import { AuctionRoundResultRepository } from '../auction/repository/auction-roun
     MongooseModule.forFeature([
       { name: UserAuctionParticipation.name, schema: UserAuctionParticipationSchema },
       { name: AuctionRoundResult.name, schema: AuctionRoundResultSchema },
+      { name: AuctionBid.name, schema: AuctionBidSchema },
     ]),
     FinanceModule,
     forwardRef(() => AuctionModule),
   ],
-  providers: [UsersService, UserRepository, UserParticipationRepository, AuctionRoundResultRepository],
+  providers: [
+    UsersService,
+    UserRepository,
+    UserParticipationRepository,
+    AuctionRoundResultRepository,
+    AuctionBidRepository,
+  ],
   controllers: [UsersController],
   exports: [UsersService],
 })

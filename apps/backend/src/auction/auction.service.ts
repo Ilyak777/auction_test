@@ -16,10 +16,15 @@ import { AuctionRoundRepository } from './repository/auction-round.repository';
 import { TelegramProducer } from '../telegram/telegram.producer';
 import { AuctionRoundResultRepository } from './repository/auction-round-result.repository';
 import { UserParticipationRepository } from './repository/user-participation.repository';
+import { PUBSUB_AUCTION_UPDATE_PREFIX } from './constants';
+import { TelegramService } from '../telegram/telegram.service';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection, ClientSession } from 'mongoose';
 
 @Injectable()
 export class AuctionService {
   constructor(
+    @InjectConnection() private readonly connection: Connection,
     private readonly finance: FinanceService,
     private readonly auctions: AuctionRepository,
     private readonly bids: AuctionBidRepository,
@@ -31,6 +36,7 @@ export class AuctionService {
     private readonly telegram: TelegramProducer,
     private readonly roundResults: AuctionRoundResultRepository,
     private readonly participation: UserParticipationRepository,
+    private readonly telegramService: TelegramService,
   ) {}
 
   async placeBid(params: {
@@ -93,9 +99,15 @@ export class AuctionService {
         amount,
         userTotal,
       );
-      await this.participation.touchOnBid(userId, auctionId, auction.currentRound, amount, now);
+      await this.participation.touchOnBid(
+        userId,
+        auctionId,
+        auction.currentRound,
+        amount,
+        now,
+      );
 
-      await this.pubsub.publish(`auction:update:${auctionId.toString()}`, {
+      await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
         auctionId: auctionId.toString(),
         round: auction.currentRound,
         roundEndsAt,
@@ -209,7 +221,31 @@ export class AuctionService {
     totalDurationMs?: number;
     roundDurationMs?: number;
   }) {
-    if (!input.title?.trim()) throw new BadRequestException('title required');
+    const payload = this.validateCreatePayload(input);
+    const doc = await this.auctions.createAuction(payload);
+    await this.scheduler.scheduleFinalize(doc._id.toString(), 1, doc.roundDurationMs);
+    await this.telegram.broadcastAuctionStart(doc._id.toString());
+    return {
+      _id: doc._id.toString(),
+      title: doc.title,
+      rounds: doc.rounds,
+      currentRound: doc.currentRound,
+      status: doc.status,
+      roundEndsAt: doc.roundEndsAt,
+    };
+  }
+
+  private validateCreatePayload(input: {
+    title: string;
+    totalPrizes: number;
+    rounds: number;
+    minBid: number;
+    timingMode: 'TOTAL_DURATION' | 'ROUND_DURATION';
+    totalDurationMs?: number;
+    roundDurationMs?: number;
+  }) {
+    const title = input.title?.trim();
+    if (!title) throw new BadRequestException('title required');
     if (!Number.isFinite(input.rounds) || input.rounds < 1)
       throw new BadRequestException('rounds must be >=1');
     if (!Number.isFinite(input.totalPrizes) || input.totalPrizes <= 0)
@@ -238,11 +274,10 @@ export class AuctionService {
     }
 
     const winnersPerRound = input.totalPrizes / input.rounds;
-
     const roundEndsAt = new Date(Date.now() + (roundDurationMs as number));
 
-    const doc = await this.auctions.createAuction({
-      title: input.title.trim(),
+    return {
+      title,
       totalPrizes: input.totalPrizes,
       winnersPerRound,
       rounds: input.rounds,
@@ -253,18 +288,6 @@ export class AuctionService {
       roundDurationMs: roundDurationMs as number,
       totalDurationMs: totalDurationMs as number,
       roundEndsAt,
-    });
-
-    await this.scheduler.scheduleFinalize(doc._id.toString(), 1, doc.roundDurationMs);
-    await this.telegram.broadcastAuctionStart(doc._id.toString());
-
-    return {
-      _id: doc._id.toString(),
-      title: doc.title,
-      rounds: doc.rounds,
-      currentRound: doc.currentRound,
-      status: doc.status,
-      roundEndsAt,
     };
   }
 
@@ -273,139 +296,150 @@ export class AuctionService {
   }
 
   async finalizeRoundJob(auctionId: Types.ObjectId, roundIndex: number) {
-    const auction = await this.auctions.findById(auctionId);
-    if (!auction) return null;
-    const round = roundIndex || auction.currentRound;
-    const now = new Date();
-    if (auction.status !== AuctionStatus.ACTIVE && auction.status !== AuctionStatus.FINALIZING) {
-      return null;
-    }
-    if (auction.currentRound !== round) {
-      return null;
-    }
-    if (now.getTime() + 200 < new Date(auction.roundEndsAt).getTime()) {
-      const delay = Math.max(0, new Date(auction.roundEndsAt).getTime() - Date.now());
-      await this.scheduler.scheduleFinalize(auctionId.toString(), round, delay);
-      return null;
-    }
+    const session = await this.connection.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const auction = await this.auctions.findById(auctionId);
+        if (!auction) return null;
+        const round = roundIndex || auction.currentRound;
+        if (round > auction.rounds) return null;
+        const now = new Date();
+        if (auction.currentRound !== round) return null;
+        if (![AuctionStatus.ACTIVE, AuctionStatus.FINALIZING].includes(auction.status as any)) return null;
+        const endsAt = new Date(auction.roundEndsAt);
+        if (now.getTime() + 200 < endsAt.getTime()) {
+          const delay = Math.max(0, endsAt.getTime() - Date.now());
+          await this.scheduler.scheduleFinalize(auctionId.toString(), round, delay);
+          return null;
+        }
 
-    // mark FINALIZING
-    const locked = await this.auctions.casStatus(
-      auctionId,
-      round,
-      AuctionStatus.ACTIVE,
-      AuctionStatus.FINALIZING,
-    );
-    if (!locked && auction.status !== AuctionStatus.FINALIZING) {
-      return null;
-    }
+        const locked =
+          auction.status === AuctionStatus.FINALIZING
+            ? true
+            : await this.auctions.casStatus(auctionId, round, AuctionStatus.ACTIVE, AuctionStatus.FINALIZING);
+        if (!locked) return null;
 
-    // compute winners
-    const totals = await this.bids.totalsByRound(auctionId, round, undefined);
-    const winners = totals
-      .sort((a: any, b: any) => {
-        if (b.total !== a.total) return b.total - a.total;
-        if (a.lastBidAt && b.lastBidAt) return new Date(a.lastBidAt).getTime() - new Date(b.lastBidAt).getTime();
-        return (a._id as Types.ObjectId).toString().localeCompare((b._id as Types.ObjectId).toString());
-      })
-      .slice(0, auction.winnersPerRound)
-      .map((t: any) => t._id as Types.ObjectId);
+        const totals = await this.bids.totalsByRound(auctionId, round, undefined);
+        const sorted = totals.sort((a: any, b: any) => {
+          if (b.total !== a.total) return b.total - a.total;
+          if (a.lastBidAt && b.lastBidAt)
+            return new Date(a.lastBidAt).getTime() - new Date(b.lastBidAt).getTime();
+          return (a._id as Types.ObjectId).toString().localeCompare((b._id as Types.ObjectId).toString());
+        });
+        const winners = sorted
+          .slice(0, auction.winnersPerRound)
+          .map((t: any) => t._id as Types.ObjectId);
 
-    await this.rounds.upsertRound({
-      auctionId,
-      roundIndex: round,
-      participants: totals.map((t: any) => t._id),
-      winners,
-      dynamicMinBid: auction.minBid,
-      endsAt: auction.roundEndsAt,
-    });
+        await this.rounds.upsertRound({
+          auctionId,
+          roundIndex: round,
+          participants: totals.map((t: any) => t._id),
+          winners,
+          dynamicMinBid: auction.minBid,
+          endsAt: auction.roundEndsAt,
+        });
 
-    // store results document
-    const winnersDetailed = [];
-    let rank = 1;
-    for (const w of winners) {
-      const user = await this.users.findById(w.toString());
-      const total = totals.find((t: any) => t._id.toString() === w.toString())?.total ?? 0;
-      winnersDetailed.push({
-        userId: w,
-        tgId: user?.tgId,
-        username: user?.username,
-        totalBid: total,
-        rank,
+        const winnersDetailed = [];
+        let rank = 1;
+        for (const w of winners) {
+          const user = await this.users.findById(w.toString());
+          const total = totals.find((t: any) => t._id.toString() === w.toString())?.total ?? 0;
+          winnersDetailed.push({
+            userId: w,
+            tgId: user?.tgId,
+            username: user?.username,
+            totalBid: total,
+            rank,
+          });
+          rank += 1;
+        }
+        await this.roundResults.upsertResult({
+          auctionId,
+          roundIndex: round,
+          endsAt: auction.roundEndsAt,
+          winners: winnersDetailed,
+          participantsCount: totals.length,
+          totalBids: totals.reduce((acc: number, t: any) => acc + (t.total ?? 0), 0),
+          session,
+        });
+
+        for (const winId of winners) {
+          const winnerTotal =
+            totals.find((t: any) => t._id.toString() === winId.toString())?.total ?? 0;
+          const key = `auction:${auctionId.toString()}:round:${round}:winner:${winId.toString()}`;
+          await this.finance.debitReserved(winId, winnerTotal, auctionId.toString(), key);
+          await this.participation.addWin(winId, auctionId, round);
+        }
+
+        const nextRound = round + 1;
+        const finished = nextRound > auction.rounds;
+        let nextEnds: Date | null = null;
+
+        if (finished) {
+          await this.auctions.updateAfterFinalize(auctionId, round, {
+            status: AuctionStatus.FINISHED,
+            finishedAt: new Date(),
+          } as any);
+          await this.finalizeAuction(auctionId);
+        } else {
+          nextEnds = new Date(Date.now() + auction.roundDurationMs);
+          await this.auctions.updateAfterFinalize(auctionId, round, {
+            currentRound: nextRound,
+            roundEndsAt: nextEnds,
+            status: AuctionStatus.ACTIVE,
+          } as any);
+          await this.scheduler.scheduleFinalize(
+            auctionId.toString(),
+            nextRound,
+            Math.max(0, nextEnds.getTime() - Date.now()),
+          );
+        }
+
+        const winUsers = winners.length
+          ? await Promise.all(winners.map((w) => this.users.findById(w.toString())))
+          : [];
+        const winnerTgIds = winUsers.map((u) => u?.tgId).filter(Boolean) as string[];
+
+        await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
+          type: 'ROUND_FINISHED',
+          auctionId: auctionId.toString(),
+          round,
+          winners: winners.map((w) => w.toString()),
+          winnerTgIds,
+          nextRound: finished ? null : nextRound,
+          roundEndsAt: finished ? null : nextEnds,
+        });
+
+        if (!finished && nextEnds) {
+          await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
+            type: 'ROUND_STARTED',
+            auctionId: auctionId.toString(),
+            round: nextRound,
+            roundEndsAt: nextEnds,
+          });
+        }
+
+        if (finished) {
+          await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
+            type: 'AUCTION_FINISHED',
+            auctionId: auctionId.toString(),
+          });
+          const participants = await this.participation.findByAuction(auctionId);
+          for (const p of participants) {
+            const u = await this.users.findById(p.userId.toString());
+            if (u?.tgId) {
+              await this.telegram.notifyUser(u.tgId, 'AUCTION_FINISHED', {
+                title: auction.title,
+              });
+            }
+          }
+        }
+
+        return { round, winners: winners.map((w) => w.toString()) };
       });
-      rank += 1;
+    } finally {
+      await session.endSession();
     }
-    await this.roundResults.upsertResult({
-      auctionId,
-      roundIndex: round,
-      endsAt: auction.roundEndsAt,
-      winners: winnersDetailed,
-      participantsCount: totals.length,
-      totalBids: totals.reduce((acc: number, t: any) => acc + (t.total ?? 0), 0),
-    });
-
-    // financials for winners
-    for (const winId of winners) {
-      const winnerTotal = totals.find((t: any) => t._id.toString() === winId.toString())?.total ?? 0;
-      const key = `auction:${auctionId.toString()}:round:${round}:winner:${winId.toString()}`;
-      await this.finance.debitReserved(winId, winnerTotal, auctionId.toString(), key);
-      const u = await this.users.findById(winId.toString());
-      if (u?.tgId) {
-        await this.telegram.notifyUser(u.tgId, 'WIN', { title: auction.title });
-      }
-      await this.participation.addWin(winId, auctionId, round);
-    }
-
-    const nextRound = round + 1;
-    const finished = nextRound > auction.rounds;
-    let nextEnds: Date | null = null;
-
-    if (finished) {
-      await this.auctions.updateAfterFinalize(auctionId, round, {
-        status: AuctionStatus.FINISHED,
-        finishedAt: new Date(),
-      } as any);
-      await this.finalizeAuction(auctionId);
-    } else {
-      nextEnds = new Date(Date.now() + auction.roundDurationMs);
-      await this.auctions.updateAfterFinalize(auctionId, round, {
-        currentRound: nextRound,
-        roundEndsAt: nextEnds,
-        status: AuctionStatus.ACTIVE,
-      } as any);
-      await this.scheduler.scheduleFinalize(
-        auctionId.toString(),
-        nextRound,
-        Math.max(0, nextEnds.getTime() - Date.now()),
-      );
-    }
-
-    await this.pubsub.publish(`auction:update:${auctionId.toString()}`, {
-      type: 'ROUND_FINISHED',
-      auctionId: auctionId.toString(),
-      round,
-      winners: winners.map((w) => w.toString()),
-      nextRound: finished ? null : nextRound,
-      roundEndsAt: finished ? null : nextEnds,
-    });
-
-    if (!finished && nextEnds) {
-      await this.pubsub.publish(`auction:update:${auctionId.toString()}`, {
-        type: 'ROUND_STARTED',
-        auctionId: auctionId.toString(),
-        round: nextRound,
-        roundEndsAt: nextEnds,
-      });
-    }
-
-    if (finished) {
-      await this.pubsub.publish(`auction:update:${auctionId.toString()}`, {
-        type: 'AUCTION_FINISHED',
-        auctionId: auctionId.toString(),
-      });
-    }
-
-    return { round, winners: winners.map((w) => w.toString()) };
   }
 
   private roundKey(auctionId: string, round: number) {
@@ -480,6 +514,20 @@ export class AuctionService {
     const losers = participants.filter((p) => !winnerSet.has(p.toString()));
     if (losers.length) {
       await this.finance.unreserveByAuction(auctionId.toString(), losers);
+    }
+    // ensure empty round results are persisted
+    const auction = await this.auctions.findById(auctionId);
+    if (auction) {
+      for (let r = 1; r <= auction.rounds; r += 1) {
+        await this.roundResults.upsertResult({
+          auctionId,
+          roundIndex: r,
+          endsAt: auction.roundEndsAt,
+          winners: [],
+          participantsCount: 0,
+          totalBids: 0,
+        });
+      }
     }
   }
 }

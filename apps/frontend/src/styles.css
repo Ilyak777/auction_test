@@ -315,6 +315,27 @@ pre {
   padding: 8px 0;
 }
 
+.grid-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.subcard {
+  margin: 0;
+}
+
+.row-space {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.top-list.small li {
+  gap: 6px;
+}
+
 .top-amount {
   font-weight: 700;
   color: #0f172a;

@@ -22,21 +22,53 @@ import { LoadTestService } from '../load-test/load-test.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
+import { AUCTION_QUEUE } from '../auction/constants';
+import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
 
-type LoadTestPayload = {
+class LoadTestPayload {
+  @IsOptional()
+  @IsString()
   baseUrl?: string;
-  usersCount?: number;
-  maxConcurrentUsers?: number;
-  bidsPerUser?: number;
-  participationRatio?: number;
-  duration?: string;
-  dryRun?: boolean;
-};
 
-type TestAuthPayload = {
-  tgId: string;
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  usersCount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  maxConcurrentUsers?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  bidsPerUser?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  participationRatio?: number;
+
+  @IsOptional()
+  @IsString()
+  duration?: string;
+
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  dryRun?: boolean;
+}
+
+class TestAuthPayload {
+  @IsString()
+  tgId!: string;
+
+  @IsOptional()
+  @IsString()
   username?: string;
-};
+}
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, BannedGuard, RolesGuard)
@@ -48,7 +80,7 @@ export class AdminController {
     private readonly auth: AuthService,
     private readonly auctions: AuctionService,
     private readonly loadTests: LoadTestService,
-    @InjectQueue('auction') private readonly auctionQueue: Queue,
+    @InjectQueue(AUCTION_QUEUE) private readonly auctionQueue: Queue,
     private readonly config: ConfigService,
   ) {}
 

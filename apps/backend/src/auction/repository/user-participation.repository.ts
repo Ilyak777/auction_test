@@ -13,7 +13,14 @@ export class UserParticipationRepository {
     private readonly model: Model<UserAuctionParticipationDocument>,
   ) {}
 
-  async touchOnBid(userId: Types.ObjectId, auctionId: Types.ObjectId, roundIndex: number, amount: number, now: Date) {
+  async touchOnBid(
+    userId: Types.ObjectId,
+    auctionId: Types.ObjectId,
+    roundIndex: number,
+    amount: number,
+    now: Date,
+    session?: any,
+  ) {
     await this.model
       .updateOne(
         { userId, auctionId },
@@ -23,17 +30,22 @@ export class UserParticipationRepository {
           $inc: { totalBid: amount },
           $addToSet: { roundsParticipated: roundIndex },
         },
-        { upsert: true },
+        { upsert: true, session },
       )
       .exec();
   }
 
-  async addWin(userId: Types.ObjectId, auctionId: Types.ObjectId, roundIndex: number) {
+  async addWin(
+    userId: Types.ObjectId,
+    auctionId: Types.ObjectId,
+    roundIndex: number,
+    session?: any,
+  ) {
     await this.model
       .updateOne(
         { userId, auctionId },
         { $addToSet: { wonRounds: roundIndex }, $inc: { wonCount: 1 } },
-        { upsert: true },
+        { upsert: true, session },
       )
       .exec();
   }
@@ -86,5 +98,12 @@ export class UserParticipationRepository {
 
   async findByAuction(auctionId: Types.ObjectId) {
     return this.model.find({ auctionId }).lean().exec();
+  }
+
+  async summarizeWinners(auctionId: Types.ObjectId) {
+    return this.model
+      .find({ auctionId, wonCount: { $gt: 0 } }, { userId: 1, wonRounds: 1, wonCount: 1 })
+      .lean()
+      .exec();
   }
 }

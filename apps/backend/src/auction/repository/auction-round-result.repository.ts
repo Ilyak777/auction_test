@@ -20,6 +20,7 @@ export class AuctionRoundResultRepository {
     winners: AuctionRoundResult['winners'];
     participantsCount: number;
     totalBids: number;
+    session?: any;
   }) {
     return this.model
       .updateOne(
@@ -32,7 +33,7 @@ export class AuctionRoundResultRepository {
             totalBids: data.totalBids,
           },
         },
-        { upsert: true },
+        { upsert: true, session: data.session },
       )
       .exec();
   }

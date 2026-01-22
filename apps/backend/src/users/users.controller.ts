@@ -7,8 +7,9 @@ import { Request } from 'express';
 import { Types } from 'mongoose';
 import { AuctionRepository } from '../auction/repository/auction.repository';
 import { UserParticipationRepository } from '../auction/repository/user-participation.repository';
-import { AuctionRoundResultRepository } from '../auction/repository/auction-round-result.repository';
+import { AuctionBidRepository } from '../auction/repository/auction-bid.repository';
 import { Req } from '@nestjs/common';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller()
 @UseGuards(JwtAuthGuard, BannedGuard)
@@ -18,7 +19,7 @@ export class UsersController {
     private readonly finance: FinanceService,
     private readonly auctions: AuctionRepository,
     private readonly participation: UserParticipationRepository,
-    private readonly roundResults: AuctionRoundResultRepository,
+    private readonly bids: AuctionBidRepository,
   ) {}
 
   @Get('me/profile')
@@ -42,15 +43,18 @@ export class UsersController {
         wonAuctionsCount: wins.length,
         wonRoundsCount: wins.reduce((acc, w) => acc + (w.wonRounds?.length || 0), 0),
       },
-      recentParticipation: await this.enrichParticipation(recent),
-      recentWins: await this.enrichParticipation(wins),
+      recentParticipation: await this.enrichParticipation(recent, false, true),
+      recentWins: await this.enrichParticipation(wins, true, true),
     };
   }
 
   @Get('me/participation')
-  async participationList(@Req() req: Request, @Query('page') page = '1', @Query('limit') limit = '20') {
-    const p = Math.max(1, Number(page) || 1);
-    const l = Math.min(100, Math.max(1, Number(limit) || 20));
+  async participationList(
+    @Req() req: Request,
+    @Query() query: PaginationDto,
+  ) {
+    const p = Math.max(1, Number(query.page) || 1);
+    const l = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const user = req.user as any;
     const userId = new Types.ObjectId(user.sub || user.id);
     const rows = await this.participation.paginateParticipation(userId, (p - 1) * l, l);
@@ -58,19 +62,36 @@ export class UsersController {
   }
 
   @Get('me/wins')
-  async winsList(@Req() req: Request, @Query('page') page = '1', @Query('limit') limit = '20') {
-    const p = Math.max(1, Number(page) || 1);
-    const l = Math.min(100, Math.max(1, Number(limit) || 20));
+  async winsList(
+    @Req() req: Request,
+    @Query() query: PaginationDto,
+  ) {
+    const p = Math.max(1, Number(query.page) || 1);
+    const l = Math.min(100, Math.max(1, Number(query.limit) || 20));
     const user = req.user as any;
     const userId = new Types.ObjectId(user.sub || user.id);
     const rows = await this.participation.paginateWins(userId, (p - 1) * l, l);
-    return this.enrichParticipation(rows);
+    return this.enrichParticipation(rows, true);
   }
 
-  private async enrichParticipation(rows: any[]) {
+  private async enrichParticipation(rows: any[], includeRoundDetail = false, includeBids = false) {
     const auctionIds = Array.from(new Set(rows.map((r) => r.auctionId?.toString()).filter(Boolean)));
-    const auctions = await this.auctions.listByStatus('ALL');
+    const auctions = await this.auctions.findManyByIds(auctionIds);
     const map = new Map(auctions.map((a) => [a._id.toString(), a]));
+    const lastBidsMap = new Map<string, any[]>();
+    if (includeBids) {
+      for (const id of auctionIds) {
+        const lb = await this.bids.lastBidsByAuction(new Types.ObjectId(id), 10);
+        lastBidsMap.set(
+          id,
+          lb.map((b) => ({
+            userId: b.userId.toString(),
+            amount: b.amount,
+            at: (b as any).createdAt,
+          })),
+        );
+      }
+    }
     return rows.map((r) => {
       const a = map.get(r.auctionId?.toString() || '');
       return {
@@ -81,7 +102,8 @@ export class UsersController {
         totalBid: r.totalBid,
         wonCount: r.wonCount,
         roundsParticipated: r.roundsParticipated,
-        wonRounds: r.wonRounds,
+        wonRounds: includeRoundDetail ? r.wonRounds : undefined,
+        lastBids: includeBids ? lastBidsMap.get(r.auctionId?.toString() || '') || [] : undefined,
       };
     });
   }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, Profile, Wallet } from '../api/client';
+import { api, ParticipationItem, Profile, Wallet } from '../api/client';
 import { Link } from 'react-router-dom';
 
 type Props = { wallet: Wallet | null };
@@ -50,37 +50,58 @@ export function ProfilePage({ wallet }: Props) {
               <div className="section-title">Последние участия</div>
               {profile.recentParticipation.length === 0 && <div className="muted">Пусто</div>}
               {profile.recentParticipation.length > 0 && (
-                <ul className="simple-list">
+                <div className="grid-list">
                   {profile.recentParticipation.map((p, idx) => (
-                    <li key={idx}>
-                      <Link to={`/auction/${p.auctionId}`}>{p.title || p.auctionId}</Link>
-                      <div className="muted">
-                        {p.status} • {p.totalBid} • {p.lastBidAt ? new Date(p.lastBidAt).toLocaleString() : ''}
-                      </div>
-                    </li>
+                    <ParticipationCard key={idx} item={p} />
                   ))}
-                </ul>
+                </div>
               )}
             </div>
             <div className="card">
               <div className="section-title">Последние выигрыши</div>
               {profile.recentWins.length === 0 && <div className="muted">Пусто</div>}
               {profile.recentWins.length > 0 && (
-                <ul className="simple-list">
+                <div className="grid-list">
                   {profile.recentWins.map((p, idx) => (
-                    <li key={idx}>
-                      <Link to={`/auction/${p.auctionId}`}>{p.title || p.auctionId}</Link>
-                      <div className="muted">
-                        Победы: {p.wonRounds?.length || 0} • Ставки: {p.totalBid}
-                      </div>
-                    </li>
+                    <ParticipationCard key={idx} item={p} highlightWins />
                   ))}
-                </ul>
+                </div>
               )}
             </div>
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function ParticipationCard({ item, highlightWins }: { item: ParticipationItem; highlightWins?: boolean }) {
+  return (
+    <div className="card subcard">
+      <div className="row-space">
+        <Link to={`/auction/${item.auctionId}`}>{item.title || item.auctionId}</Link>
+        <span className="pill ghost">{item.status}</span>
+      </div>
+      <div className="muted">
+        Последняя ставка: {item.lastBidAt ? new Date(item.lastBidAt).toLocaleString() : '—'} • Сумма: {item.totalBid ?? '—'}
+      </div>
+      {highlightWins && item.wonCount !== undefined && (
+        <div className="muted">Выигрышных раундов: {item.wonCount}</div>
+      )}
+      {item.lastBids && item.lastBids.length > 0 && (
+        <div className="muted">Последние ставки:</div>
+      )}
+      {item.lastBids && item.lastBids.length > 0 && (
+        <ol className="top-list small">
+          {item.lastBids.map((b, idx) => (
+            <li key={idx}>
+              <span className="pill ghost">{idx + 1}</span>
+              <span className="top-amount">{b.amount}</span>
+              <span className="muted">{b.at ? new Date(b.at).toLocaleTimeString() : ''}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

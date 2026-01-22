@@ -37,6 +37,32 @@ export class AuctionBidRepository {
     return this.model.findOne({ auctionId }).sort({ createdAt: -1 }).lean().exec();
   }
 
+  async lastBidsByAuction(auctionId: Types.ObjectId, limit = 10) {
+    return this.model
+      .find({ auctionId })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean()
+      .exec();
+  }
+
+  async topTotalsByRound(auctionId: Types.ObjectId, roundIndex: number, limit = 10) {
+    return this.model
+      .aggregate([
+        { $match: { auctionId, roundIndex } },
+        {
+          $group: {
+            _id: '$userId',
+            total: { $sum: '$amount' },
+            lastBidAt: { $max: '$createdAt' },
+          },
+        },
+        { $sort: { total: -1, lastBidAt: 1, _id: 1 } },
+        { $limit: limit },
+      ])
+      .exec();
+  }
+
   async totalsByRound(
     auctionId: Types.ObjectId,
     roundIndex: number,
@@ -62,5 +88,14 @@ export class AuctionBidRepository {
 
   async distinctParticipants(auctionId: Types.ObjectId) {
     return this.model.distinct('userId', { auctionId }).exec();
+  }
+
+  async totalsByAuction(auctionId: Types.ObjectId) {
+    return this.model
+      .aggregate([
+        { $match: { auctionId } },
+        { $group: { _id: '$userId', total: { $sum: '$amount' } } },
+      ])
+      .exec();
   }
 }

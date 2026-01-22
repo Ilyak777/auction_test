@@ -24,6 +24,8 @@ import { AdminModule } from './admin/admin.module';
 import { LoadTestModule } from './load-test/load-test.module';
 import { TelegramModule } from './telegram/telegram.module';
 import { UsersModule } from './users/users.module';
+import { PrometheusModule } from '@willsoto/nestjs-prometheus';
+import { MetricsModule } from './metrics/metrics.module';
 
 @Module({
   imports: [
@@ -53,6 +55,13 @@ import { UsersModule } from './users/users.module';
     LoadTestModule,
     TelegramModule,
     WsModule,
+    PrometheusModule.register({
+      defaultMetrics: {
+        enabled: true,
+      },
+      path: '/metrics',
+    }),
+    MetricsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

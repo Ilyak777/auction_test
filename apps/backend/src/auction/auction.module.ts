@@ -20,11 +20,13 @@ import { UserParticipationRepository } from './repository/user-participation.rep
 import { UsersModule } from '../users/users.module';
 import { TelegramModule } from '../telegram/telegram.module';
 import { forwardRef } from '@nestjs/common';
+import { AUCTION_QUEUE } from './constants';
+import { MetricsService } from '../metrics/metrics.service';
 
 @Module({
   imports: [
     BullModule.registerQueueAsync({
-      name: 'auction',
+      name: AUCTION_QUEUE,
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({
         connection: {
@@ -57,6 +59,7 @@ import { forwardRef } from '@nestjs/common';
     AuctionService,
     AuctionScheduler,
     AuctionProcessor,
+    MetricsService,
   ],
   exports: [AuctionService, AuctionRepository, AuctionRoundResultRepository, UserParticipationRepository],
 })

@@ -7,7 +7,7 @@ export class TelegramProducer {
   constructor(@InjectQueue('telegram') private readonly queue: Queue) {}
 
   private get enabled() {
-    return (process.env.ENABLE_TELEGRAM_NOTIFICATIONS || 'false') === 'true';
+    return (process.env.ENABLE_TELEGRAM_NOTIFICATIONS || 'false').toLowerCase() === 'true';
   }
 
   async notifyUser(tgId: string, type: string, payload: any) {

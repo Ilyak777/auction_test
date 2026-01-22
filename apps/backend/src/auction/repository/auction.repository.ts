@@ -89,6 +89,12 @@ export class AuctionRepository {
     await this.model.updateOne({ _id: id }, { $set: { roundEndsAt } }, { session }).exec();
   }
 
+  findManyByIds(ids: string[]) {
+    const objectIds = ids.filter(Boolean).map((id) => new Types.ObjectId(id));
+    if (!objectIds.length) return Promise.resolve([]);
+    return this.model.find({ _id: { $in: objectIds } }).lean().exec();
+  }
+
   async setStatus(id: Types.ObjectId, status: AuctionStatus, session?: ClientSession) {
     await this.model.updateOne({ _id: id }, { $set: { status } }, { session }).exec();
   }

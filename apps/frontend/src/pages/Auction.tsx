@@ -97,6 +97,26 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
     [auction, now],
   );
 
+  useEffect(() => {
+    if (!auction || auction.status !== 'ACTIVE' || !id) return;
+    const diff = new Date(auction.roundEndsAt).getTime() - Date.now();
+    if (diff > 0) return;
+    // soft refetch when timer hits zero
+    api
+      .getAuction(id)
+      .then((a) => {
+        setAuction(a);
+        if (a.status === 'FINISHED') {
+          setLoadingResults(true);
+          api
+            .getAuctionResults(id)
+            .then((r) => setResults(r))
+            .finally(() => setLoadingResults(false));
+        }
+      })
+      .catch(() => {});
+  }, [auction, id, now]);
+
   const submitBid = async () => {
     if (!id) return;
     setPlacing(true);

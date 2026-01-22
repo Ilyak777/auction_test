@@ -29,6 +29,16 @@ export function Home({ wallet }: Props) {
   }, []);
 
   useEffect(() => {
+    const interval = setInterval(() => {
+      api
+        .getAuctionsByStatus('ACTIVE')
+        .then((res) => setItems(res))
+        .catch(() => {});
+    }, 7000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
     setLoading(true);
     setError('');
     api

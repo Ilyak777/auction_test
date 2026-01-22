@@ -34,13 +34,21 @@ export class TelegramProcessor extends WorkerHost {
       let text = '';
       switch (type) {
         case 'WIN':
-          text = TelegramTemplates.youWon(payload?.title || 'аукционе');
+          text = TelegramTemplates.youWon(payload?.title || 'аукционе', payload?.round);
           break;
         case 'ROUND_FINISHED':
-          text = TelegramTemplates.roundFinished(payload?.round ?? 0);
+          // если есть список winners и tgId победителя, не дублируем win+round messages
+          if (payload?.winnerTgIds && Array.isArray(payload.winnerTgIds) && payload.winnerTgIds.includes(tgId)) {
+            text = '';
+          } else {
+            text = TelegramTemplates.roundFinished(payload?.title || 'аукционе', payload?.round ?? 0);
+          }
           break;
         case 'OUTBID':
-          text = TelegramTemplates.outbid(payload?.title || 'аукционе');
+          text = TelegramTemplates.outbid(payload?.title || 'аукционе', payload?.round);
+          break;
+        case 'AUCTION_FINISHED':
+          text = TelegramTemplates.auctionFinished(payload?.title || 'аукционе');
           break;
         default:
           text = payload?.text || '';

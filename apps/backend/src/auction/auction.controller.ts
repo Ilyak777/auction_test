@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req, UseGuards, Get } from '@nestjs/common';
+import { Body, Controller, Param, Post, Req, UseGuards, Get, Query } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BannedGuard } from '../auth/guards/banned.guard';
@@ -8,10 +8,17 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { UserRole } from '../users/user.schema';
 import { CreateAuctionDto } from './dto/auction.dto';
-import { Query } from '@nestjs/common';
+import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
+import { StatusQueryDto } from './dto/status-query.dto';
+import { AuctionStatus } from './schema/auction.schema';
 
 class BidDto {
+  @Type(() => Number)
+  @IsNumber()
   amount!: number;
+  @IsOptional()
+  @IsString()
   idempotencyKey?: string;
 }
 
@@ -21,7 +28,8 @@ export class AuctionController {
 
   @UseGuards(JwtAuthGuard, BannedGuard)
   @Get()
-  async list(@Query('status') status?: string) {
+  async list(@Query() query: StatusQueryDto) {
+    const status = query.status ?? AuctionStatus.ACTIVE;
     return this.auctionService.listAuctions(status);
   }
 
