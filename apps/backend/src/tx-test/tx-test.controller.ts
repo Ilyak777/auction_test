@@ -8,7 +8,7 @@ export class TxTestController {
   @Post('success')
   async success() {
     const docs = await this.service.successTx();
-    return { inserted: docs.length };
+    return { inserted: docs?.length ?? 0 };
   }
 
   @Post('fail')

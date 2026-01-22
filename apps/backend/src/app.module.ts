@@ -13,6 +13,19 @@ import { QueueModule } from './queue/queue.module';
 import { MongoModule } from './database/mongo.module';
 import { RedisModule } from './database/redis.module';
 import { TxTestModule } from './tx-test/tx-test.module';
+import { AuthModule } from './auth/auth.module';
+import { WalletModule } from './wallet/wallet.module';
+import { LedgerModule } from './ledger/ledger.module';
+import { FinanceModule } from './finance/finance.module';
+import { WsModule } from './ws/ws.module';
+import { RedisPubSubModule } from './redis/redis-pubsub.module';
+import { AuctionModule } from './auction/auction.module';
+import { AdminModule } from './admin/admin.module';
+import { LoadTestModule } from './load-test/load-test.module';
+import { TelegramModule } from './telegram/telegram.module';
+import { UsersModule } from './users/users.module';
+import { PrometheusModule } from '@willsoto/nestjs-prometheus';
+import { MetricsModule } from './metrics/metrics.module';
 
 @Module({
   imports: [
@@ -31,6 +44,24 @@ import { TxTestModule } from './tx-test/tx-test.module';
     QueueModule,
     HealthModule,
     TxTestModule,
+    AuthModule,
+    WalletModule,
+    LedgerModule,
+    FinanceModule,
+    RedisPubSubModule,
+    AuctionModule,
+    UsersModule,
+    AdminModule,
+    LoadTestModule,
+    TelegramModule,
+    WsModule,
+    PrometheusModule.register({
+      defaultMetrics: {
+        enabled: true,
+      },
+      path: '/metrics',
+    }),
+    MetricsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

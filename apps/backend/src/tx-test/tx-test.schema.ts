@@ -4,7 +4,7 @@ import { HydratedDocument } from 'mongoose';
 @Schema({ collection: 'tx_tests', timestamps: true })
 export class TxTest {
   @Prop({ type: Number, required: true })
-  value: number;
+  value!: number;
 }
 
 export type TxTestDocument = HydratedDocument<TxTest>;

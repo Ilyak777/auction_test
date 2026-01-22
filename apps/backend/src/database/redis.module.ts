@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { createClient } from 'redis';
+import { createClient, RedisClientType } from 'redis';
 import { REDIS_CLIENT } from './redis.constants';
 
 @Global()
@@ -9,15 +9,31 @@ import { REDIS_CLIENT } from './redis.constants';
   providers: [
     {
       provide: REDIS_CLIENT,
-      useFactory: async (config: ConfigService) => {
+      useFactory: (config: ConfigService) => {
         const url =
-          config.get<string>('REDIS_URL') ??
-          `redis://${config.get<string>('REDIS_HOST', '127.0.0.1')}:${config.get<number>('REDIS_PORT', 6379)}`;
-        const client = createClient({ url });
+          config.get<string>('REDIS_URL') ||
+          `redis://${config.get<string>('REDIS_HOST') ?? 'host.docker.internal'}:${
+            config.get<number>('REDIS_PORT') ?? 6379
+          }`;
+
+        const client = createClient({
+          url,
+          disableOfflineQueue: true,
+          socket: {
+            connectTimeout: 1000,
+            reconnectStrategy: () => 1000,
+          },
+        });
+
         client.on('error', (err) => console.error('Redis Client Error', err));
-        if (!client.isOpen) {
-          await client.connect();
-        }
+
+        setImmediate(() => {
+          client
+            .connect()
+            .then(() => console.log(`Redis connected to ${url}`))
+            .catch((err) => console.error(`Redis connect failed to ${url}`, err?.message ?? err));
+        });
+
         return client;
       },
       inject: [ConfigService],

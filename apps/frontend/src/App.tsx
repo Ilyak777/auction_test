@@ -1,50 +1,104 @@
+import { useEffect, useState } from 'react';
+import { HashRouter, Routes, Route } from 'react-router-dom';
+import { retrieveRawInitData } from '@tma.js/sdk-react';
+import { api, getUser, setAuth, Wallet } from './api/client';
+import { Home } from './pages/Home';
+import { AuctionPage } from './pages/Auction';
+import { ProfilePage } from './pages/Profile';
+import { getSocket } from './ws/socket';
 import './styles.css';
 
-const tiles = [
-  {
-    title: 'API готовится',
-    copy: 'Бэкенд на NestJS слушает порт 3000 и отдаёт приветственный GET /.'
-  },
-  {
-    title: 'UI заглушка',
-    copy: 'Здесь пока просто декорации на React, позже заменим на полноценные экраны.'
-  },
-  {
-    title: 'Монорепа',
-    copy: 'Вся сборка лежит в npm workspaces: apps/backend и apps/frontend.'
-  }
-];
-
 export default function App() {
-  return (
-    <div className="page">
-      <div className="shell">
-        <div className="eyebrow">React placeholder</div>
-        <h1>Аукцион в разработке</h1>
-        <p className="lead">
-          Быстрая заглушка для фронтенда. Можно запускать, щёлкать и проверять
-          что сборка живёт. Когда появится дизайн/логика, сюда заедут настоящие
-          компоненты.
-        </p>
+  const [authReady, setAuthReady] = useState(false);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [authError, setAuthError] = useState('');
+  const [runtimeError, setRuntimeError] = useState('');
 
-        <div className="tiles">
-          {tiles.map(({ title, copy }) => (
-            <div className="tile" key={title}>
-              <h3 className="tile-title">{title}</h3>
-              <p className="tile-copy">{copy}</p>
-            </div>
-          ))}
-        </div>
+  useEffect(() => {
+    window.Telegram?.WebApp?.ready();
+    window.Telegram?.WebApp?.expand();
 
-        <div className="cta-row">
-          <a className="btn" href="http://localhost:3000" target="_blank" rel="noreferrer">
-            Открыть привет от бэка
-          </a>
-          <span className="hint">
-            Запусти `npm run dev:backend` и `npm run dev:frontend` из корня, чтобы увидеть всё вместе.
-          </span>
+    const init = async () => {
+      try {
+        let initData = '';
+        if (window.Telegram?.WebApp?.initData) {
+          initData = window.Telegram.WebApp.initData;
+        }
+        if (!initData) {
+          try {
+            initData = retrieveRawInitData();
+          } catch (err) {
+            console.error('retrieveRawInitData error', err);
+          }
+        }
+        if (!initData) {
+          setAuthError('initData not found');
+          return;
+        }
+
+        const auth = await api.loginWithTelegram(initData);
+        setAuth(auth);
+        const user = getUser();
+        if (user) {
+          const socket = getSocket({ userId: user.id });
+          const attach = () => {
+            socket.off('wallet:update');
+            socket.on('wallet:update', (payload) => setWallet(payload));
+          };
+          attach();
+          socket.off('connect', attach);
+          socket.on('connect', attach);
+        }
+        setAuthReady(true);
+      } catch (e: any) {
+        setAuthError(e?.message || 'Auth error');
+      }
+    };
+    init();
+
+    const handleError = (e: ErrorEvent) => {
+      setRuntimeError(e.message);
+    };
+    const handleRejection = (e: PromiseRejectionEvent) => {
+      setRuntimeError(String(e.reason));
+    };
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleRejection);
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
+  if (authError) {
+    return (
+      <div className="page">
+        <div className="shell">
+          <div className="error">{authError}</div>
+          {runtimeError && <div className="error">{runtimeError}</div>}
         </div>
       </div>
-    </div>
+    );
+  }
+
+  if (!authReady && !authError) {
+    return (
+      <div className="page">
+        <div className="shell">
+          <div className="muted">Авторизация...</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Home wallet={wallet} />} />
+        <Route path="/auction/:id" element={<AuctionPage wallet={wallet} onWalletUpdate={setWallet} />} />
+        <Route path="/profile" element={<ProfilePage wallet={wallet} />} />
+        <Route path="*" element={<Home wallet={wallet} />} />
+      </Routes>
+    </HashRouter>
   );
 }
