@@ -42,7 +42,7 @@ export class Auction {
   @Prop({ required: true, enum: AuctionStatus, default: AuctionStatus.DRAFT })
   status!: AuctionStatus;
 
-  @Prop({ required: true, default: 0 })
+  @Prop({ required: true, default: 10 })
   antiSnipingSeconds!: number;
 
   @Prop({ required: true })
