@@ -172,6 +172,18 @@ export class AuctionService {
   async getAuction(id: string): Promise<any | null> {
     const auction = await this.auctions.findByIdLean(id);
     if (!auction) return null;
+    if (
+      auction.status === AuctionStatus.ACTIVE &&
+      auction.roundEndsAt &&
+      new Date(auction.roundEndsAt).getTime() <= Date.now()
+    ) {
+      setImmediate(() =>
+        this.finalizeRoundJob(new Types.ObjectId(id), auction.currentRound).catch((e) =>
+          // eslint-disable-next-line no-console
+          console.error('finalize fallback error', e),
+        ),
+      );
+    }
     const lastBid = await this.bids.lastBid(new Types.ObjectId(id));
     const awarded = await this.roundResults.countWinners(new Types.ObjectId(id));
     const remainingPrizes = Math.max(0, (auction as any).totalPrizes - awarded);
