@@ -52,6 +52,7 @@ export class AuctionController {
   async create(@Body() body: CreateAuctionDto) {
     return this.auctionService.createAuction({
       title: body.title,
+      prizeName: body.prizeName,
       totalPrizes: Number(body.totalPrizes),
       rounds: Number(body.rounds),
       minBid: Number(body.minBid),

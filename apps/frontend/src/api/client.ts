@@ -15,6 +15,7 @@ export type Wallet = { balance: number; reserved: number };
 export type AuctionSummary = {
   _id: string;
   title: string;
+  prizeName?: string;
   rounds: number;
   currentRound: number;
   status: string;
@@ -55,9 +56,10 @@ export type ParticipationItem = {
 export type Profile = {
   user: { id?: string; username?: string; tgId?: string; role?: string };
   wallet: Wallet | null;
-  stats: { participatedAuctionsCount: number; wonAuctionsCount: number; wonRoundsCount: number };
+  stats: { participatedAuctionsCount: number; wonRoundsCount: number };
   recentParticipation: ParticipationItem[];
   recentWins: ParticipationItem[];
+  inventory: { auctionId: string; roundIndex: number; giftName: string; rank: number }[];
 };
 
 let token: string | null = null;

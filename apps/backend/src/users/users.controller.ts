@@ -30,6 +30,13 @@ export class UsersController {
     const wallet = await this.finance.getWalletCached(userId);
     const recent = await this.participation.findRecentByUser(userId, 20);
     const wins = await this.participation.findWinsByUser(userId, 20);
+    const inventoryRaw = await this.users.getInventory(userId, 50);
+    const inventory = inventoryRaw.map((i: any) => ({
+      auctionId: i.auctionId?.toString(),
+      roundIndex: i.roundIndex,
+      giftName: i.giftName,
+      rank: i.rank,
+    }));
     return {
       user: {
         id: u?._id.toString(),
@@ -40,11 +47,11 @@ export class UsersController {
       wallet: wallet ? { balance: wallet.balance, reserved: wallet.reserved } : null,
       stats: {
         participatedAuctionsCount: recent.length,
-        wonAuctionsCount: wins.length,
         wonRoundsCount: wins.reduce((acc, w) => acc + (w.wonRounds?.length || 0), 0),
       },
       recentParticipation: await this.enrichParticipation(recent, false, true),
       recentWins: await this.enrichParticipation(wins, true, true),
+      inventory,
     };
   }
 

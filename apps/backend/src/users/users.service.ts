@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { User, UserDocument, UserRole, UserStatus } from './user.schema';
 import { UserRepository } from './user.repository';
+import { UserInventoryRepository } from './user-inventory.repository';
+import { Types } from 'mongoose';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly inventoryRepo: UserInventoryRepository,
+  ) {}
 
   async upsertByTelegram(data: {
     tgId: string;
@@ -38,5 +43,13 @@ export class UsersService {
 
   markTelegramBlocked(tgId: string) {
     return this.userRepository.markTelegramBlocked(tgId);
+  }
+
+  findManyByIds(ids: string[]) {
+    return this.userRepository.findManyByIds(ids);
+  }
+
+  getInventory(userId: Types.ObjectId, limit = 50) {
+    return this.inventoryRepo.findByUser(userId, limit);
   }
 }

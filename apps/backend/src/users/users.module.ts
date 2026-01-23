@@ -12,6 +12,8 @@ import { UserParticipationRepository } from '../auction/repository/user-particip
 import { AuctionRoundResultRepository } from '../auction/repository/auction-round-result.repository';
 import { AuctionBid, AuctionBidSchema } from '../auction/schema/auction-bid.schema';
 import { AuctionBidRepository } from '../auction/repository/auction-bid.repository';
+import { UserInventory, UserInventorySchema } from './user-inventory.schema';
+import { UserInventoryRepository } from './user-inventory.repository';
 
 @Module({
   imports: [
@@ -20,6 +22,7 @@ import { AuctionBidRepository } from '../auction/repository/auction-bid.reposito
       { name: UserAuctionParticipation.name, schema: UserAuctionParticipationSchema },
       { name: AuctionRoundResult.name, schema: AuctionRoundResultSchema },
       { name: AuctionBid.name, schema: AuctionBidSchema },
+      { name: UserInventory.name, schema: UserInventorySchema },
     ]),
     FinanceModule,
     forwardRef(() => AuctionModule),
@@ -30,8 +33,9 @@ import { AuctionBidRepository } from '../auction/repository/auction-bid.reposito
     UserParticipationRepository,
     AuctionRoundResultRepository,
     AuctionBidRepository,
+    UserInventoryRepository,
   ],
   controllers: [UsersController],
-  exports: [UsersService],
+  exports: [UsersService, UserInventoryRepository],
 })
 export class UsersModule {}
