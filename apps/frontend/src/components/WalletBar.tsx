@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Wallet } from '../api/client';
 
 type Props = {
@@ -7,10 +6,6 @@ type Props = {
 };
 
 export function WalletBar({ wallet, onRefresh }: Props) {
-  useEffect(() => {
-    if (!wallet) onRefresh();
-  }, [wallet, onRefresh]);
-
   return (
     <div className="wallet-bar">
       <div>

@@ -79,6 +79,9 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
               if (Object.prototype.hasOwnProperty.call(payload, 'lastBids')) {
                 setLastBids(payload.lastBids || []);
               }
+              if (payload.wallet && onWalletUpdate) {
+                onWalletUpdate(payload.wallet);
+              }
               if (payload.type === 'ROUND_STARTED') {
                 setTopBids([]);
                 setLastBids([]);
