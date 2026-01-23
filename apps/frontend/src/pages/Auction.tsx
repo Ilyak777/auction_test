@@ -160,13 +160,6 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
     }
   };
 
-  const refreshWallet = async () => {
-    try {
-      const profile = await api.getProfile();
-      if (profile?.wallet && onWalletUpdate) onWalletUpdate(profile.wallet);
-    } catch (_) {}
-  };
-
   if (!id) return null;
 
   return (
@@ -196,7 +189,7 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
               </div>
             </div>
 
-            <WalletBar wallet={wallet} onRefresh={refreshWallet} />
+            <WalletBar wallet={wallet} onRefresh={() => {}} />
             {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
               <div className="card">
                 <button className="btn danger" onClick={async () => {

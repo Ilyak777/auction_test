@@ -16,9 +16,6 @@ export function WalletBar({ wallet, onRefresh }: Props) {
         <div className="wallet-label">Reserved</div>
         <div className="wallet-value">{wallet?.reserved ?? '—'}</div>
       </div>
-      <button className="btn ghost small" onClick={onRefresh}>
-        Обновить
-      </button>
     </div>
   );
 }
