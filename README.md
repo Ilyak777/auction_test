@@ -94,3 +94,28 @@ curl http://localhost:3000/healthz
 cd apps/frontend
 npm run dev
 ```
+
+# Переменные окружения
+
+## Backend (.env)
+
+- `NODE_ENV=production|development`
+- `PORT=3000`
+- `MONGO_URI=mongodb://localhost:27017,localhost:27018,localhost:27019/auction?replicaSet=rs0&retryWrites=true&w=majority`
+- `MONGO_DB=auction`
+- `REDIS_HOST=127.0.0.1`
+- `REDIS_PORT=6379`
+- `QUEUE_PREFIX=auction`
+- `JWT_SECRET=your_jwt_secret`
+- `ADMIN_STATIC_TOKEN=...` (для админских нагрузочных скриптов)
+- `RATE_LIMIT_BYPASS_TOKEN=...` (чтобы обходить rate-limit в k6)
+- `ENABLE_TELEGRAM_NOTIFICATIONS=false|true`
+- `TELEGRAM_BOT_TOKEN=...` (если нотификации включены)
+- `ENABLE_LOAD_TESTS=true|false`
+
+## Frontend (.env)
+
+- `VITE_BACKEND_URL=http://localhost:3000`
+- `VITE_BACKEND_WS=http://localhost:3000` (если нужен другой хост для ws)
+
+```
