@@ -47,13 +47,12 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
             .finally(() => setLoadingResults(false));
         } else {
           const socket = getSocket({ userId: user.id, auctionId: id });
-          socket.on('auction:update', (payload) => {
+         socket.on('auction:update', (payload) => {
             if (payload?.auctionId === id) {
               setAuction((prev) =>
                 prev
                   ? {
                       ...prev,
-                      roundEndsAt: payload.roundEndsAt ?? prev.roundEndsAt,
                       currentRound:
                         payload.type === 'ROUND_FINISHED'
                           ? payload.nextRound ?? prev.currentRound
@@ -63,12 +62,17 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
                           ? 'FINISHED'
                           : prev.status,
                       lastBid: payload.bid ?? prev.lastBid,
+                      roundEndsAt: payload.roundEndsAt ?? prev.roundEndsAt,
                     }
                   : prev,
               );
               setLoading(false);
               if (payload.topBids) setTopBids(payload.topBids);
               if (payload.lastBids) setLastBids(payload.lastBids);
+              if (payload.type === 'ROUND_STARTED') {
+                setTopBids([]);
+                setLastBids([]);
+              }
             }
           });
           socket.on('auction:list', (list: AuctionDetail[]) => {
@@ -128,6 +132,19 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
         onWalletUpdate({
           balance: wallet.balance - num,
           reserved: wallet.reserved + num,
+        });
+      }
+      if (user?.id) {
+        setTopBids((prev) => {
+          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
+          const updated = [...prev.filter((b) => b.userId !== user.id), { userId: user.id, amount: existing + num }];
+          return updated.sort((a, b) => b.amount - a.amount).slice(0, 10);
+        });
+        setLastBids((prev) => {
+          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
+          const newItem = { userId: user.id, amount: existing + num, ts: Date.now() };
+          const list = [newItem, ...prev.filter((b) => b.userId !== user.id)];
+          return list.slice(0, 5);
         });
       }
     } catch (e: any) {
