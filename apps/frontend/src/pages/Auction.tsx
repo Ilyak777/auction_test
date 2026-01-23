@@ -169,6 +169,9 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
                 <div className="eyebrow">Аукцион</div>
                 <h1>{auction.title}</h1>
                 {auction.prizeName && <div className="muted">Приз: {auction.prizeName}</div>}
+                {auction.remainingPrizes !== undefined && (
+                  <div className="muted">Осталось призов: {auction.remainingPrizes}</div>
+                )}
                 <div className="muted">
                   Раунд {auction.currentRound} / {auction.rounds}
                 </div>
