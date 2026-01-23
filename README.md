@@ -12,6 +12,10 @@
 Превью-видео - https://www.youtube.com/watch?v=U1h8XT0qHMU
 Telegram handle for testing - @auction_test_nest_bot
 
+# На будущее
+
+В данный момент редис стоит одной тачкой- через него проходят и очереди и кеш, это потенциальный bottleneck. Желательно как минимум 3 штуки на одной поде
+
 # Описание
 
 - Стек: NestJS (API/WS/BullMQ), MongoDB replica set (транзакции), Redis (cache/pubsub), Socket.IO, Vite/React фронт.
@@ -44,6 +48,10 @@ Telegram handle for testing - @auction_test_nest_bot
 - k6 скрипты: `infra/k6/auction-load.js` (аукционная модель, stop за 10s до анти-снайпа и 5s после конца раунда), `infra/k6/rps-spike.js` (ступени до 10k RPS, шлёт Authorization и X-Load-Test).
 - runner (apps/load-test-runner) читает PENDING job из Mongo и ставит FINISHED с summary/error.
 - Админское API `/admin/load-test/start` создаёт PENDING job (без запуска k6 в проде).
+  ![1769176097082](image/README/1769176097082.png)
+- В конечном итоге на поде добился ~600 рпс на получение аукционов. При рпс >1000 идет бекпрешер, увеличивается время запроса кратно
+
+  Как решить - настроить грамотно балансировщик между двумя подами кубика где развернуты по 3 штуки апи + воркер для тестов и редиска
 
 # Локальный запуск
 
