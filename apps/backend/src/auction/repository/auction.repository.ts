@@ -146,7 +146,7 @@ export class AuctionRepository {
     payload: Partial<Auction>,
   ) {
     const res = await this.model
-      .updateOne({ _id: id, currentRound: roundIndex, status: AuctionStatus.FINALIZING }, { $set: payload })
+      .updateOne({ _id: id, currentRound: roundIndex }, { $set: payload })
       .exec();
     return res.modifiedCount ?? 0;
   }
