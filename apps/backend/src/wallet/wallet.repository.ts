@@ -29,4 +29,10 @@ export class WalletRepository {
       )
       .exec();
   }
+
+  setBalance(userId: Types.ObjectId, balance: number, session: ClientSession) {
+    return this.walletModel
+      .updateOne({ userId }, { $set: { balance, reserved: 0 } }, { session })
+      .exec();
+  }
 }

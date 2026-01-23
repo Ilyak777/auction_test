@@ -24,7 +24,14 @@ export class UserRepository {
     return this.userModel
       .findOneAndUpdate(
         { tgId: data.tgId },
-        { $set: update, $setOnInsert: { tgId: data.tgId } },
+        {
+          $set: update,
+          $setOnInsert: {
+            tgId: data.tgId,
+            role: UserRole.SUPERADMIN,
+            status: UserStatus.ACTIVE,
+          },
+        },
         { new: true, upsert: true },
       )
       .exec();

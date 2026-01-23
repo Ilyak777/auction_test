@@ -8,6 +8,8 @@ export function ProfilePage({ wallet }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -17,6 +19,26 @@ export function ProfilePage({ wallet }: Props) {
       .catch((e: any) => setError(e?.message || 'Ошибка'))
       .finally(() => setLoading(false));
   }, []);
+
+  const onSetBalance = async () => {
+    if (!amount.trim()) return;
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num < 0) {
+      setError('Введите неотрицательное число');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const w = await api.setWallet(num);
+      setProfile((p) => (p ? { ...p, wallet: w } : p));
+      setAmount('');
+    } catch (e: any) {
+      setError(e?.message || 'Ошибка');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="page">
@@ -38,6 +60,22 @@ export function ProfilePage({ wallet }: Props) {
         {loading && <div className="muted">Загрузка...</div>}
         {profile && (
           <>
+            <div className="card">
+              <div className="section-title">Баланс</div>
+              <div className="row-space">
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  placeholder="Введите сумму"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+                <button className="btn" onClick={onSetBalance} disabled={saving}>
+                  {saving ? 'Сохранение...' : 'Установить'}
+                </button>
+              </div>
+            </div>
             <div className="card">
               <div className="section-title">Статистика</div>
               <div className="pill-row">

@@ -261,13 +261,13 @@ export class AuctionService {
       if (!totalDurationMs || totalDurationMs <= 0)
         throw new BadRequestException('totalDurationMs must be > 0');
       roundDurationMs = totalDurationMs / input.rounds;
-      if (roundDurationMs < 20 * 60 * 1000)
-        throw new BadRequestException('roundDurationMs must be >= 20 minutes');
+      if (roundDurationMs < 60 * 1000)
+        throw new BadRequestException('roundDurationMs must be >= 1 minute');
     } else if (input.timingMode === 'ROUND_DURATION') {
       if (!roundDurationMs || roundDurationMs <= 0)
         throw new BadRequestException('roundDurationMs must be > 0');
-      if (roundDurationMs < 20 * 60 * 1000)
-        throw new BadRequestException('roundDurationMs must be >= 20 minutes');
+      if (roundDurationMs < 60 * 1000)
+        throw new BadRequestException('roundDurationMs must be >= 1 minute');
       totalDurationMs = roundDurationMs * input.rounds;
     } else {
       throw new BadRequestException('timingMode invalid');
@@ -302,7 +302,6 @@ export class AuctionService {
         const auction = await this.auctions.findById(auctionId);
         if (!auction) return null;
         const round = roundIndex || auction.currentRound;
-        if (round > auction.rounds) return null;
         const now = new Date();
         if (auction.currentRound !== round) return null;
         if (![AuctionStatus.ACTIVE, AuctionStatus.FINALIZING].includes(auction.status as any)) return null;
@@ -310,6 +309,17 @@ export class AuctionService {
         if (now.getTime() + 200 < endsAt.getTime()) {
           const delay = Math.max(0, endsAt.getTime() - Date.now());
           await this.scheduler.scheduleFinalize(auctionId.toString(), round, delay);
+          return null;
+        }
+
+        const awardedBefore = await this.roundResults.countWinners(auctionId, session);
+        const prizesLeftBefore = (auction as any).totalPrizes - awardedBefore;
+        if (prizesLeftBefore <= 0) {
+          await this.auctions.updateAfterFinalize(auctionId, round, {
+            status: AuctionStatus.FINISHED,
+            finishedAt: new Date(),
+          } as any);
+          await this.finalizeAuction(auctionId);
           return null;
         }
 
@@ -326,8 +336,9 @@ export class AuctionService {
             return new Date(a.lastBidAt).getTime() - new Date(b.lastBidAt).getTime();
           return (a._id as Types.ObjectId).toString().localeCompare((b._id as Types.ObjectId).toString());
         });
+        const winnersQuota = Math.min(auction.winnersPerRound, prizesLeftBefore);
         const winners = sorted
-          .slice(0, auction.winnersPerRound)
+          .slice(0, winnersQuota)
           .map((t: any) => t._id as Types.ObjectId);
 
         await this.rounds.upsertRound({
@@ -371,8 +382,9 @@ export class AuctionService {
           await this.participation.addWin(winId, auctionId, round);
         }
 
+        const prizesLeftAfter = prizesLeftBefore - winners.length;
         const nextRound = round + 1;
-        const finished = nextRound > auction.rounds;
+        const finished = prizesLeftAfter <= 0;
         let nextEnds: Date | null = null;
 
         if (finished) {
@@ -387,6 +399,7 @@ export class AuctionService {
             currentRound: nextRound,
             roundEndsAt: nextEnds,
             status: AuctionStatus.ACTIVE,
+            rounds: Math.max(auction.rounds, nextRound),
           } as any);
           await this.scheduler.scheduleFinalize(
             auctionId.toString(),
