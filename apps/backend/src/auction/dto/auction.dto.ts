@@ -1,6 +1,7 @@
 export type AuctionListDto = {
   _id: string;
   title: string;
+  prizeName?: string;
   totalPrizes?: number;
   rounds: number;
   currentRound: number;
@@ -22,6 +23,9 @@ import { IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 export class CreateAuctionDto {
   @IsString()
   title!: string;
+
+  @IsString()
+  prizeName!: string;
 
   @IsNumber()
   @Min(1)

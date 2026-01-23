@@ -20,6 +20,7 @@ import { PUBSUB_AUCTION_UPDATE_PREFIX } from './constants';
 import { TelegramService } from '../telegram/telegram.service';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, ClientSession } from 'mongoose';
+import { UserInventoryRepository } from '../users/user-inventory.repository';
 
 @Injectable()
 export class AuctionService {
@@ -37,6 +38,7 @@ export class AuctionService {
     private readonly roundResults: AuctionRoundResultRepository,
     private readonly participation: UserParticipationRepository,
     private readonly telegramService: TelegramService,
+    private readonly inventory: UserInventoryRepository,
   ) {}
 
   async placeBid(params: {
@@ -142,6 +144,7 @@ export class AuctionService {
         return {
           _id: a._id.toString(),
           title: a.title,
+          prizeName: (a as any).prizeName,
           rounds: a.rounds,
           currentRound: a.currentRound,
           status: a.status,
@@ -162,6 +165,7 @@ export class AuctionService {
     const detail: any = {
       _id: auction._id.toString(),
       title: auction.title,
+      prizeName: (auction as any).prizeName,
       rounds: auction.rounds,
       currentRound: auction.currentRound,
       status: auction.status,
@@ -192,6 +196,7 @@ export class AuctionService {
         _id: a._id.toString(),
         title: a.title,
         totalPrizes: (a as any).totalPrizes,
+        prizeName: (a as any).prizeName,
         rounds: a.rounds,
         currentRound: a.currentRound,
         status: a.status,
@@ -214,6 +219,7 @@ export class AuctionService {
 
   async createAuction(input: {
     title: string;
+    prizeName: string;
     totalPrizes: number;
     rounds: number;
     minBid: number;
@@ -237,6 +243,7 @@ export class AuctionService {
 
   private validateCreatePayload(input: {
     title: string;
+    prizeName: string;
     totalPrizes: number;
     rounds: number;
     minBid: number;
@@ -246,6 +253,8 @@ export class AuctionService {
   }) {
     const title = input.title?.trim();
     if (!title) throw new BadRequestException('title required');
+    const prizeName = input.prizeName?.trim();
+    if (!prizeName) throw new BadRequestException('prizeName required');
     if (!Number.isFinite(input.rounds) || input.rounds < 1)
       throw new BadRequestException('rounds must be >=1');
     if (!Number.isFinite(input.totalPrizes) || input.totalPrizes <= 0)
@@ -278,6 +287,7 @@ export class AuctionService {
 
     return {
       title,
+      prizeName,
       totalPrizes: input.totalPrizes,
       winnersPerRound,
       rounds: input.rounds,
@@ -355,12 +365,14 @@ export class AuctionService {
         for (const w of winners) {
           const user = await this.users.findById(w.toString());
           const total = totals.find((t: any) => t._id.toString() === w.toString())?.total ?? 0;
+          const giftIndex = awardedBefore + rank;
           winnersDetailed.push({
             userId: w,
             tgId: user?.tgId,
             username: user?.username,
             totalBid: total,
             rank,
+            giftName: `${(auction as any).prizeName || 'prize'}#${giftIndex}`,
           });
           rank += 1;
         }
@@ -374,12 +386,19 @@ export class AuctionService {
           session,
         });
 
-        for (const winId of winners) {
+        for (const win of winnersDetailed) {
           const winnerTotal =
-            totals.find((t: any) => t._id.toString() === winId.toString())?.total ?? 0;
-          const key = `auction:${auctionId.toString()}:round:${round}:winner:${winId.toString()}`;
-          await this.finance.debitReserved(winId, winnerTotal, auctionId.toString(), key);
-          await this.participation.addWin(winId, auctionId, round);
+            totals.find((t: any) => t._id.toString() === win.userId.toString())?.total ?? 0;
+          const key = `auction:${auctionId.toString()}:round:${round}:winner:${win.userId.toString()}`;
+          await this.finance.debitReserved(win.userId as Types.ObjectId, winnerTotal, auctionId.toString(), key);
+          await this.participation.addWin(win.userId as Types.ObjectId, auctionId, round);
+          await this.inventory.addItem({
+            userId: win.userId as Types.ObjectId,
+            auctionId,
+            roundIndex: round,
+            giftName: win.giftName,
+            rank: win.rank,
+          });
         }
 
         const prizesLeftAfter = prizesLeftBefore - winners.length;

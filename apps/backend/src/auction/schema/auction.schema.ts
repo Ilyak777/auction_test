@@ -16,6 +16,9 @@ export class Auction {
   title!: string;
 
   @Prop({ required: true })
+  prizeName!: string;
+
+  @Prop({ required: true })
   totalPrizes!: number;
 
   @Prop({ required: true })

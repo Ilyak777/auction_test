@@ -80,7 +80,6 @@ export function ProfilePage({ wallet }: Props) {
               <div className="section-title">Статистика</div>
               <div className="pill-row">
                 <span className="pill">Участвовал: {profile.stats.participatedAuctionsCount}</span>
-                <span className="pill">Победы (аукционы): {profile.stats.wonAuctionsCount}</span>
                 <span className="pill">Победы (раунды): {profile.stats.wonRoundsCount}</span>
               </div>
             </div>
@@ -106,6 +105,20 @@ export function ProfilePage({ wallet }: Props) {
                 </div>
               )}
             </div>
+            <div className="card">
+              <div className="section-title">Инвентарь</div>
+              {(!profile.inventory || profile.inventory.length === 0) && <div className="muted">Пусто</div>}
+              {profile.inventory && profile.inventory.length > 0 && (
+                <ul className="top-list">
+                  {profile.inventory.map((item, idx) => (
+                    <li key={idx}>
+                      <span className="pill ghost">Раунд {item.roundIndex}</span>
+                      <span className="top-amount">{item.giftName}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -121,24 +134,10 @@ function ParticipationCard({ item, highlightWins }: { item: ParticipationItem; h
         <span className="pill ghost">{item.status}</span>
       </div>
       <div className="muted">
-        Последняя ставка: {item.lastBidAt ? new Date(item.lastBidAt).toLocaleString() : '—'} • Сумма: {item.totalBid ?? '—'}
+        Ставка за раунд: {item.totalBid ?? '—'}
       </div>
       {highlightWins && item.wonCount !== undefined && (
         <div className="muted">Выигрышных раундов: {item.wonCount}</div>
-      )}
-      {item.lastBids && item.lastBids.length > 0 && (
-        <div className="muted">Последние ставки:</div>
-      )}
-      {item.lastBids && item.lastBids.length > 0 && (
-        <ol className="top-list small">
-          {item.lastBids.map((b, idx) => (
-            <li key={idx}>
-              <span className="pill ghost">{idx + 1}</span>
-              <span className="top-amount">{b.amount}</span>
-              <span className="muted">{b.at ? new Date(b.at).toLocaleTimeString() : ''}</span>
-            </li>
-          ))}
-        </ol>
       )}
     </div>
   );

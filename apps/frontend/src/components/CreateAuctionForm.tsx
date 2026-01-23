@@ -7,6 +7,7 @@ type Props = {
 
 export function CreateAuctionForm({ onCreated }: Props) {
   const [title, setTitle] = useState('');
+  const [prizeName, setPrizeName] = useState('Prize');
   const [totalPrizes, setTotalPrizes] = useState('1000');
   const [rounds, setRounds] = useState('10');
   const [minBid, setMinBid] = useState('10');
@@ -18,6 +19,7 @@ export function CreateAuctionForm({ onCreated }: Props) {
     try {
       const body = {
         title,
+        prizeName,
         totalPrizes: Number(totalPrizes),
         rounds: Number(rounds),
         minBid: Number(minBid),
@@ -26,6 +28,7 @@ export function CreateAuctionForm({ onCreated }: Props) {
       };
       await api.createAuction(body);
       setTitle('');
+      setPrizeName('Prize');
       setTotalPrizes('1000');
       setRounds('10');
       setMinBid('10');
@@ -43,6 +46,10 @@ export function CreateAuctionForm({ onCreated }: Props) {
       <div>
         <label>Название</label>
         <input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div>
+        <label>Название приза</label>
+        <input value={prizeName} onChange={(e) => setPrizeName(e.target.value)} />
       </div>
       <div>
         <label>Всего призов</label>

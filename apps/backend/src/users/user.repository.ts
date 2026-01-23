@@ -64,4 +64,15 @@ export class UserRepository {
       .exec();
     return rows;
   }
+
+  findManyByIds(ids: string[], fields: Record<string, 1 | true> = {}) {
+    if (!ids.length) return [];
+    return this.userModel
+      .find(
+        { _id: { $in: ids } },
+        { tgId: 1, username: 1, firstName: 1, lastName: 1, role: 1, status: 1, ...fields },
+      )
+      .lean()
+      .exec();
+  }
 }
