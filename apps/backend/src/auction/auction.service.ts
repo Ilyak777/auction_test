@@ -158,6 +158,7 @@ export class AuctionService {
           rounds: a.rounds,
           currentRound: a.currentRound,
           status: a.status,
+          roundStartedAt: (a as any).roundStartedAt,
           roundEndsAt: a.roundEndsAt,
           finishedAt: (a as any).finishedAt,
           lastBid: lastBid
@@ -182,6 +183,7 @@ export class AuctionService {
       rounds: auction.rounds,
       currentRound: auction.currentRound,
       status: auction.status,
+      roundStartedAt: (auction as any).roundStartedAt,
       roundEndsAt: auction.roundEndsAt,
       finishedAt: (auction as any).finishedAt,
       antiSnipingSeconds: auction.antiSnipingSeconds,
@@ -216,6 +218,7 @@ export class AuctionService {
         rounds: a.rounds,
         currentRound: a.currentRound,
         status: a.status,
+        roundStartedAt: (a as any).roundStartedAt,
         roundEndsAt: a.roundEndsAt,
         antiSnipingSeconds: a.antiSnipingSeconds,
         minBid: (a as any).minBid,
@@ -299,7 +302,8 @@ export class AuctionService {
     }
 
     const winnersPerRound = input.totalPrizes / input.rounds;
-    const roundEndsAt = new Date(Date.now() + (roundDurationMs as number));
+    const roundStartedAt = new Date();
+    const roundEndsAt = new Date(roundStartedAt.getTime() + (roundDurationMs as number));
 
     return {
       title,
@@ -313,6 +317,7 @@ export class AuctionService {
       minBid: input.minBid,
       roundDurationMs: roundDurationMs as number,
       totalDurationMs: totalDurationMs as number,
+      roundStartedAt,
       roundEndsAt,
     };
   }
@@ -458,10 +463,12 @@ export class AuctionService {
           } as any);
           await this.finalizeAuction(auctionId);
         } else {
-          nextEnds = new Date(Date.now() + auction.roundDurationMs);
+          const startedAt = new Date();
+          nextEnds = new Date(startedAt.getTime() + auction.roundDurationMs);
           await this.auctions.updateAfterFinalize(auctionId, round, {
             currentRound: nextRound,
             roundEndsAt: nextEnds,
+            roundStartedAt: startedAt,
             status: AuctionStatus.ACTIVE,
             rounds: Math.max(auction.rounds, nextRound),
           } as any);

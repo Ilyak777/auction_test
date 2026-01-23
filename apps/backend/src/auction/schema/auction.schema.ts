@@ -36,6 +36,9 @@ export class Auction {
   @Prop({ required: true })
   totalDurationMs!: number;
 
+  @Prop({ required: true, default: Date.now })
+  roundStartedAt!: Date;
+
   @Prop({ required: true, default: 1 })
   currentRound!: number;
 
