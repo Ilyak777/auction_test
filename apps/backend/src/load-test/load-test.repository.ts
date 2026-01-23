@@ -24,49 +24,12 @@ export class LoadTestRepository {
     return this.model.findById(id).lean().exec();
   }
 
-  async pickPending(): Promise<LoadTestJobDocument | null> {
-    const res = await this.model
-      .findOneAndUpdate(
-        { status: LoadTestStatus.PENDING },
-        { $set: { status: LoadTestStatus.RUNNING, 'result.startedAt': new Date() } },
-        { sort: { createdAt: 1 }, returnDocument: 'after' },
-      )
-      .select('+secretAdminToken')
+  async hasActive(): Promise<{ running: boolean; jobId?: string }> {
+    const doc = await this.model
+      .findOne({ status: { $in: [LoadTestStatus.PENDING, LoadTestStatus.RUNNING] } })
+      .select({ _id: 1, status: 1 })
+      .lean()
       .exec();
-    return res;
-  }
-
-  async markFinished(
-    id: Types.ObjectId,
-    summary: LoadTestJob['result'] extends { summary?: infer S } ? S : any,
-    finishedAt: Date,
-  ) {
-    await this.model
-      .updateOne(
-        { _id: id },
-        {
-          $set: {
-            status: LoadTestStatus.FINISHED,
-            'result.finishedAt': finishedAt,
-            'result.summary': summary,
-          },
-        },
-      )
-      .exec();
-  }
-
-  async markFailed(id: Types.ObjectId, error: string) {
-    await this.model
-      .updateOne(
-        { _id: id },
-        {
-          $set: {
-            status: LoadTestStatus.FAILED,
-            'result.error': error,
-            'result.finishedAt': new Date(),
-          },
-        },
-      )
-      .exec();
+    return doc ? { running: true, jobId: doc._id.toString() } : { running: false };
   }
 }
