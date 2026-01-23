@@ -49,29 +49,42 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
           const socket = getSocket({ userId: user.id, auctionId: id });
          socket.on('auction:update', (payload) => {
             if (payload?.auctionId === id) {
-              setAuction((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      currentRound:
-                        payload.type === 'ROUND_FINISHED'
-                          ? payload.nextRound ?? prev.currentRound
-                          : payload.nextRound ?? prev.currentRound,
-                      status:
-                        payload.type === 'ROUND_FINISHED' && !payload.nextRound
-                          ? 'FINISHED'
-                          : prev.status,
-                      lastBid: payload.bid ?? prev.lastBid,
-                      roundEndsAt: payload.roundEndsAt ?? prev.roundEndsAt,
-                    }
-                  : prev,
-              );
+              setAuction((prev) => {
+                if (!prev) return prev;
+                const nextRoundVal =
+                  payload.type === 'ROUND_FINISHED'
+                    ? payload.nextRound ?? prev.currentRound
+                    : payload.type === 'ROUND_STARTED'
+                    ? payload.round ?? prev.currentRound
+                    : payload.nextRound ?? prev.currentRound;
+                return {
+                  ...prev,
+                  currentRound: nextRoundVal,
+                  status:
+                    payload.type === 'ROUND_FINISHED' && !payload.nextRound
+                      ? 'FINISHED'
+                      : payload.type === 'ROUND_STARTED'
+                      ? 'ACTIVE'
+                      : prev.status,
+                  lastBid: payload.bid ?? prev.lastBid,
+                  roundEndsAt: payload.roundEndsAt ?? prev.roundEndsAt,
+                  remainingPrizes: payload.remainingPrizes ?? prev.remainingPrizes,
+                };
+              });
               setLoading(false);
-              if (payload.topBids) setTopBids(payload.topBids);
+              if (payload.topBids)
+                setTopBids([...payload.topBids].sort((a, b) => b.amount - a.amount).slice(0, 10));
               if (payload.lastBids) setLastBids(payload.lastBids);
               if (payload.type === 'ROUND_STARTED') {
                 setTopBids([]);
                 setLastBids([]);
+                if (payload.roundEndsAt) {
+                  setAuction((prev) =>
+                    prev
+                      ? { ...prev, roundEndsAt: payload.roundEndsAt, status: 'ACTIVE' }
+                      : prev,
+                  );
+                }
               }
             }
           });
@@ -137,7 +150,10 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
       if (user?.id) {
         setTopBids((prev) => {
           const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
-          const updated = [...prev.filter((b) => b.userId !== user.id), { userId: user.id, amount: existing + num }];
+          const updated = [
+            ...prev.filter((b) => b.userId !== user.id),
+            { userId: user.id, amount: existing + num },
+          ];
           return updated.sort((a, b) => b.amount - a.amount).slice(0, 10);
         });
         setLastBids((prev) => {
@@ -184,15 +200,38 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
             </div>
 
             <WalletBar wallet={wallet} onRefresh={() => {}} />
+            {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
+              <div className="card">
+                <button className="btn danger" onClick={async () => {
+                  if (!id) return;
+                  if (!confirm('Завершить аукцион и вернуть средства?')) return;
+                  try {
+                    await api.finishAuction(id);
+                    const refreshed = await api.getAuction(id);
+                    setAuction(refreshed);
+                  } catch (e: any) {
+                    alert(e?.message || 'Ошибка завершения');
+                  }
+                }}>
+                  FINISH
+                </button>
+              </div>
+            )}
 
             {auction.status === 'ACTIVE' && (
               <>
                 <div className="card">
-                  <div className="section-title">Последняя ставка</div>
+                  <div className="section-title">Моя ставка (раунд)</div>
                   <div className="muted">
-                    {auction.lastBid
-                      ? `${auction.lastBid.amount} by ${auction.lastBid.userId}`
-                      : 'Нет ставок'}
+                    {user
+                      ? (() => {
+                          const mine =
+                            topBids.find((b) => b.userId === user.id)?.amount ||
+                            lastBids.find((b) => b.userId === user.id)?.amount ||
+                            0;
+                          return mine ? `${mine}` : 'Нет ставки';
+                        })()
+                      : 'Нет ставки'}
                   </div>
                 </div>
 

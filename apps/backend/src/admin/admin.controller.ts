@@ -7,6 +7,7 @@ import {
   Get,
   Req,
   UseGuards,
+  Param,
 } from '@nestjs/common';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
@@ -124,6 +125,12 @@ export class AdminController {
       roundEndsAt: a.roundEndsAt,
       minBid: (a as any).minBid,
     }));
+  }
+
+  @Post('auction/:id/finish')
+  @Roles('ADMIN', 'SUPERADMIN')
+  async finishAuction(@Param('id') id: string) {
+    return this.auctions.finishEarly(new Types.ObjectId(id));
   }
 
   @Post('load-test/start')

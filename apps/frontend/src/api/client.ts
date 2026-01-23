@@ -167,6 +167,9 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  finishAuction(id: string) {
+    return request(`/admin/auction/${id}/finish`, { method: 'POST' });
+  },
   setWallet(amount: number) {
     return request('/wallet/set', {
       method: 'POST',
