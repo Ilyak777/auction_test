@@ -56,6 +56,16 @@ async function bootstrap() {
       max: Number(process.env.RATE_LIMIT_MAX || 300),
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req: any) => {
+        const header = req.headers?.authorization || req.headers?.Authorization;
+        const staticToken = process.env.ADMIN_STATIC_TOKEN;
+        if (staticToken && typeof header === 'string') {
+          const token = header.replace(/^Bearer\s+/i, '').trim();
+          if (token === staticToken) return true;
+        }
+        const path = req.path || req.url || '';
+        return path.startsWith('/admin/test') || path.startsWith('/admin/load-test');
+      },
     });
     app.use(limiter);
   } catch (e) {
