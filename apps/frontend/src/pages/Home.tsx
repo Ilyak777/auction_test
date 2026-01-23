@@ -90,7 +90,7 @@ export function Home({ wallet }: Props) {
   return (
     <div className="page">
       <div className="shell">
-        <div className="header">
+       <div className="header">
           <div>
             <div className="eyebrow">Auctions</div>
             <h1>Добро пожаловать{user?.username ? `, ${user.username}` : ''}</h1>

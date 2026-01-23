@@ -94,7 +94,11 @@ export class AuctionService {
         userId,
         amount,
       );
-      let effectiveTop = topBids;
+      const dbTotals = await this.bids.totalsByRound(auctionId, auction.currentRound, 10);
+      const effectiveTop =
+        dbTotals && dbTotals.length
+          ? dbTotals.map((t: any) => ({ userId: t._id.toString(), amount: t.total }))
+          : topBids;
       const lastBids = await this.recordLastBid(
         auctionId.toString(),
         auction.currentRound,
@@ -102,17 +106,8 @@ export class AuctionService {
         amount,
         userTotal,
       );
-      if (!effectiveTop || effectiveTop.length === 0) {
-        const totalsDb = await this.bids.totalsByRound(auctionId, auction.currentRound, 10);
-        effectiveTop = totalsDb.map((t: any) => ({
-          userId: t._id.toString(),
-          amount: t.total,
-        }));
-      }
       const effectiveLast =
-        lastBids && lastBids.length > 0
-          ? lastBids
-          : await this.bids.lastBidsByAuction(auctionId, 5);
+        lastBids && lastBids.length > 0 ? lastBids : await this.bids.lastBidsByAuction(auctionId, 5);
       await this.participation.touchOnBid(
         userId,
         auctionId,
@@ -329,10 +324,7 @@ export class AuctionService {
   async finishEarly(auctionId: Types.ObjectId) {
     const auction = await this.auctions.findById(auctionId);
     if (!auction || auction.status === AuctionStatus.FINISHED) return { status: 'already_finished' };
-    await this.auctions.updateAfterFinalize(auctionId, auction.currentRound, {
-      status: AuctionStatus.FINISHED,
-      finishedAt: new Date(),
-    } as any);
+    await this.auctions.forceFinish(auctionId);
     await this.finalizeAuction(auctionId);
     await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
       type: 'AUCTION_FINISHED',
