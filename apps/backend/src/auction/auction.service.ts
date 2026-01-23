@@ -309,7 +309,7 @@ export class AuctionService {
       rounds: input.rounds,
       currentRound: 1,
       status: AuctionStatus.ACTIVE,
-      antiSnipingSeconds: 0,
+      antiSnipingSeconds: 10,
       minBid: input.minBid,
       roundDurationMs: roundDurationMs as number,
       totalDurationMs: totalDurationMs as number,
@@ -427,6 +427,23 @@ export class AuctionService {
             giftName: win.giftName,
             rank: win.rank,
           });
+          if (win.tgId) {
+            await this.telegram.notifyUser(win.tgId, 'WIN', { title: auction.title, round });
+          }
+        }
+        const participantTgIds: string[] = [];
+        for (const t of totals) {
+          const u = await this.users.findById(t._id.toString());
+          if (u?.tgId) participantTgIds.push(u.tgId);
+        }
+        const winnerTgIds = winnersDetailed.map((w: any) => w.tgId).filter(Boolean) as string[];
+        const loserTgIds = participantTgIds.filter((tg) => !winnerTgIds.includes(tg));
+        for (const tg of loserTgIds) {
+          await this.telegram.notifyUser(tg, 'ROUND_FINISHED', {
+            title: auction.title,
+            round,
+            winnerTgIds,
+          });
         }
 
         const prizesLeftAfter = prizesLeftBefore - winners.length;
@@ -454,11 +471,6 @@ export class AuctionService {
             Math.max(0, nextEnds.getTime() - Date.now()),
           );
         }
-
-        const winUsers = winners.length
-          ? await Promise.all(winners.map((w) => this.users.findById(w.toString())))
-          : [];
-        const winnerTgIds = winUsers.map((u) => u?.tgId).filter(Boolean) as string[];
 
         await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
           type: 'ROUND_FINISHED',

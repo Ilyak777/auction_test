@@ -149,16 +149,14 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
       }
       if (user?.id) {
         setTopBids((prev) => {
-          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
           const updated = [
             ...prev.filter((b) => b.userId !== user.id),
-            { userId: user.id, amount: existing + num },
+            { userId: user.id, amount: num },
           ];
           return updated.sort((a, b) => b.amount - a.amount).slice(0, 10);
         });
         setLastBids((prev) => {
-          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
-          const newItem = { userId: user.id, amount: existing + num, ts: Date.now() };
+          const newItem = { userId: user.id, amount: num, ts: Date.now() };
           const list = [newItem, ...prev.filter((b) => b.userId !== user.id)];
           return list.slice(0, 5);
         });

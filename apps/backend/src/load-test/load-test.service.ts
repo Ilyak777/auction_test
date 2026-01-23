@@ -17,11 +17,6 @@ export class LoadTestService {
     duration: string;
     adminToken?: string;
   }) {
-    const enabled = process.env.ENABLE_LOAD_TESTS === 'true';
-    if (!enabled) {
-      throw new ForbiddenException('Load tests disabled');
-    }
-
     this.validateParams(params);
 
     const job = await this.repo.createJob({
