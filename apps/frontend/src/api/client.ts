@@ -164,6 +164,12 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  setWallet(amount: number) {
+    return request('/wallet/set', {
+      method: 'POST',
+      body: JSON.stringify({ amount }),
+    }) as Promise<Wallet>;
+  },
   getProfile(): Promise<Profile> {
     return request('/me/profile');
   },

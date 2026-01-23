@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-test-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-test-runner
+  template:
+    metadata:
+      labels:
+        app: load-test-runner
+    spec:
+      containers:
+        - name: runner
+          image: registry.digitalocean.com/auctiontest/load-test-runner:latest
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: auction-env
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"

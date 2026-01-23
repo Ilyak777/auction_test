@@ -9,30 +9,17 @@ import { REDIS_CLIENT } from './redis.constants';
   providers: [
     {
       provide: REDIS_CLIENT,
-      useFactory: (config: ConfigService) => {
-        const url =
-          config.get<string>('REDIS_URL') ||
-          `redis://${config.get<string>('REDIS_HOST') ?? 'host.docker.internal'}:${
-            config.get<number>('REDIS_PORT') ?? 6379
-          }`;
+      useFactory: async (config: ConfigService) => {
+        const url = `redis://${config.get('REDIS_HOST')}:${config.get('REDIS_PORT')}`;
 
-        const client = createClient({
-          url,
-          disableOfflineQueue: true,
-          socket: {
-            connectTimeout: 1000,
-            reconnectStrategy: () => 1000,
-          },
-        });
+const client = createClient({
+  url,
+  socket: {
+    reconnectStrategy: retries => Math.min(retries * 100, 2000),
+  },
+});
 
-        client.on('error', (err) => console.error('Redis Client Error', err));
-
-        setImmediate(() => {
-          client
-            .connect()
-            .then(() => console.log(`Redis connected to ${url}`))
-            .catch((err) => console.error(`Redis connect failed to ${url}`, err?.message ?? err));
-        });
+await client.connect();
 
         return client;
       },

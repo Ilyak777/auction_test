@@ -8,14 +8,13 @@ const defaultQueueName = process.env.DEFAULT_QUEUE ?? 'jobs';
   imports: [
     BullModule.forRootAsync({
       imports: [ConfigModule],
-      useFactory: (config: ConfigService) => ({
-        connection: {
-          host: config.get<string>('redis.host'),
-          port: config.get<number>('redis.port'),
-          password: config.get<string>('redis.password') || undefined,
-        },
-        prefix: config.get<string>('queue.prefix'),
-      }),
+  useFactory: (config: ConfigService) => ({
+    connection: {
+      host: config.get('REDIS_HOST'),
+      port: config.get('REDIS_PORT'),
+    },
+    prefix: config.get('QUEUE_PREFIX'),
+  }),
       inject: [ConfigService],
     }),
     BullModule.registerQueueAsync({

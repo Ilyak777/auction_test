@@ -8,10 +8,10 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { BannedGuard } from '../auth/guards/banned.guard';
+import { AdminAuthGuard } from '../auth/guards/admin-auth.guard';
 import { UsersService } from '../users/users.service';
 import { FinanceService } from '../finance/finance.service';
 import { Types } from 'mongoose';
@@ -71,7 +71,7 @@ class TestAuthPayload {
 }
 
 @Controller('admin')
-@UseGuards(JwtAuthGuard, BannedGuard, RolesGuard)
+@UseGuards(AdminAuthGuard, BannedGuard, RolesGuard)
 @Roles('ADMIN', 'SUPERADMIN')
 export class AdminController {
   constructor(

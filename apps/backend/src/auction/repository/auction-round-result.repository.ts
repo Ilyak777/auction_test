@@ -41,4 +41,16 @@ export class AuctionRoundResultRepository {
   findByAuction(auctionId: Types.ObjectId) {
     return this.model.find({ auctionId }).sort({ roundIndex: 1 }).lean().exec();
   }
+
+  async countWinners(auctionId: Types.ObjectId, session?: any) {
+    const res = await this.model
+      .aggregate([
+        { $match: { auctionId } },
+        { $project: { winnersCount: { $size: { $ifNull: ['$winners', []] } } } },
+        { $group: { _id: null, total: { $sum: '$winnersCount' } } },
+      ])
+      .option({ session })
+      .exec();
+    return res?.[0]?.total ?? 0;
+  }
 }

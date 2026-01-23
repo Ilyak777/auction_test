@@ -3,7 +3,7 @@ import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
 import { MongoReplicaHealthIndicator } from './indicators/mongo-replica.health';
 import { RedisHealthIndicator } from './indicators/redis.health';
 
-@Controller('health')
+@Controller('healthz')
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
