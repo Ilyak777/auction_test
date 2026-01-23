@@ -150,4 +150,13 @@ export class AuctionRepository {
       .exec();
     return res.modifiedCount ?? 0;
   }
+
+  async forceFinish(id: Types.ObjectId) {
+    return this.model
+      .updateOne(
+        { _id: id },
+        { $set: { status: AuctionStatus.FINISHED, finishedAt: new Date() } },
+      )
+      .exec();
+  }
 }
