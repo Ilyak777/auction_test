@@ -4,6 +4,7 @@ import { TelegramService } from './telegram.service';
 import { TelegramTemplates } from './telegram.templates';
 import { UsersService } from '../users/users.service';
 import { TelegramProducer } from './telegram.producer';
+import { TelegramPayload } from './dto/telegram.types';
 
 @Processor('telegram')
 export class TelegramProcessor extends WorkerHost {
@@ -18,7 +19,7 @@ export class TelegramProcessor extends WorkerHost {
   async process(job: Job<any>): Promise<void> {
     switch (job.name) {
       case 'notify-user':
-        return this.handleNotify(job as Job<{ tgId: string; type: string; payload: any }>);
+        return this.handleNotify(job as Job<TelegramPayload>);
       case 'broadcast-auction-start':
         return this.handleBroadcastStart(job as Job<{ auctionId: string }>);
       case 'broadcast-chunk':

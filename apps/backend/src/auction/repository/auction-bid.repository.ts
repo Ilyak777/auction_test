@@ -37,6 +37,31 @@ export class AuctionBidRepository {
     return this.model.findOne({ auctionId }).sort({ createdAt: -1 }).lean().exec();
   }
 
+  async lastBidsForAuctions(auctionIds: Types.ObjectId[]) {
+    if (!auctionIds.length) return new Map<string, { userId: string; amount: number }>();
+    const res = await this.model
+      .aggregate([
+        { $match: { auctionId: { $in: auctionIds } } },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$auctionId',
+            userId: { $first: '$userId' },
+            amount: { $first: '$amount' },
+          },
+        },
+      ])
+      .exec();
+    const map = new Map<string, { userId: string; amount: number }>();
+    res.forEach((row: any) => {
+      map.set(row._id.toString(), {
+        userId: row.userId.toString(),
+        amount: row.amount,
+      });
+    });
+    return map;
+  }
+
   async lastBidsByAuction(auctionId: Types.ObjectId, limit = 10) {
     return this.model
       .find({ auctionId })

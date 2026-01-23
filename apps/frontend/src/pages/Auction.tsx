@@ -145,28 +145,6 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
       const num = Number(amount);
       if (!Number.isFinite(num) || num <= 0) throw new Error('Неверная сумма');
       await api.bid(id, num);
-      if (wallet && onWalletUpdate) {
-        onWalletUpdate({
-          balance: wallet.balance - num,
-          reserved: wallet.reserved + num,
-        });
-      }
-      if (user?.id) {
-        setTopBids((prev) => {
-          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
-          const updated = [
-            ...prev.filter((b) => b.userId !== user.id),
-            { userId: user.id, amount: existing + num },
-          ];
-          return updated.sort((a, b) => b.amount - a.amount).slice(0, 10);
-        });
-        setLastBids((prev) => {
-          const existing = prev.find((b) => b.userId === user.id)?.amount || 0;
-          const newItem = { userId: user.id, amount: existing + num, ts: Date.now() };
-          const list = [newItem, ...prev.filter((b) => b.userId !== user.id)];
-          return list.slice(0, 5);
-        });
-      }
     } catch (e: any) {
       alert(e?.message || 'Ошибка ставки');
     } finally {

@@ -62,6 +62,13 @@ export class AuctionRepository {
           status: 1,
           roundEndsAt: 1,
           antiSnipingSeconds: 1,
+          totalPrizes: 1,
+          winnersPerRound: 1,
+          roundDurationMs: 1,
+          totalDurationMs: 1,
+          minBid: 1,
+          roundStartedAt: 1,
+          prizeName: 1,
           createdAt: 1,
         },
       )
@@ -144,10 +151,14 @@ export class AuctionRepository {
     id: Types.ObjectId,
     roundIndex: number,
     payload: Partial<Auction>,
+    expectedStatus: AuctionStatus | null = AuctionStatus.FINALIZING,
   ) {
-    const res = await this.model
-      .updateOne({ _id: id, currentRound: roundIndex }, { $set: payload })
-      .exec();
+    const filter: any = { _id: id, currentRound: roundIndex };
+    if (expectedStatus) filter.status = expectedStatus;
+    let res = await this.model.updateOne(filter, { $set: payload }).exec();
+    if ((res.modifiedCount ?? 0) === 0 && expectedStatus) {
+      res = await this.model.updateOne({ _id: id, currentRound: roundIndex }, { $set: payload }).exec();
+    }
     return res.modifiedCount ?? 0;
   }
 

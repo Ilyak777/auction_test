@@ -54,6 +54,22 @@ export class AuctionRoundResultRepository {
     return res?.[0]?.total ?? 0;
   }
 
+  async countWinnersMap(auctionIds: Types.ObjectId[]) {
+    if (!auctionIds.length) return new Map<string, number>();
+    const res = await this.model
+      .aggregate([
+        { $match: { auctionId: { $in: auctionIds } } },
+        { $project: { auctionId: 1, winnersCount: { $size: { $ifNull: ['$winners', []] } } } },
+        { $group: { _id: '$auctionId', total: { $sum: '$winnersCount' } } },
+      ])
+      .exec();
+    const map = new Map<string, number>();
+    res.forEach((row: any) => {
+      map.set(row._id.toString(), row.total ?? 0);
+    });
+    return map;
+  }
+
   async ensurePlaceholder(data: {
     auctionId: Types.ObjectId;
     roundIndex: number;

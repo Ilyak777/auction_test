@@ -5,12 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BannedGuard } from '../auth/guards/banned.guard';
 import { FinanceService } from './finance.service';
 import { UserDocument } from '../users/user.schema';
-
-class AmountDto {
-  amount!: number;
-  idempotencyKey?: string;
-  auctionId?: string;
-}
+import { AmountDto } from './dto/amount.dto';
 
 @Controller('wallet')
 @UseGuards(JwtAuthGuard, BannedGuard)
