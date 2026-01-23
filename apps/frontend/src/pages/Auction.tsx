@@ -47,6 +47,10 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
             .finally(() => setLoadingResults(false));
         } else {
           const socket = getSocket({ userId: user.id, auctionId: id });
+          socket.off('wallet:update');
+          socket.on('wallet:update', (payload) => {
+            if (payload && onWalletUpdate) onWalletUpdate(payload);
+          });
           socket.on('auction:update', (payload) => {
             if (payload?.auctionId === id) {
               setAuction((prev) => {
@@ -107,6 +111,7 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
           return () => {
             socket.off('auction:list');
             socket.off('auction:update');
+            socket.off('wallet:update');
           };
         }
       })
@@ -155,6 +160,13 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
     }
   };
 
+  const refreshWallet = async () => {
+    try {
+      const profile = await api.getProfile();
+      if (profile?.wallet && onWalletUpdate) onWalletUpdate(profile.wallet);
+    } catch (_) {}
+  };
+
   if (!id) return null;
 
   return (
@@ -184,7 +196,7 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
               </div>
             </div>
 
-            <WalletBar wallet={wallet} onRefresh={() => {}} />
+            <WalletBar wallet={wallet} onRefresh={refreshWallet} />
             {(user?.role === 'SUPERADMIN' || user?.role === 'ADMIN') && (
               <div className="card">
                 <button className="btn danger" onClick={async () => {
