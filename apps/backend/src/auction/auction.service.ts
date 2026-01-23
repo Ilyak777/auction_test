@@ -75,7 +75,7 @@ export class AuctionService {
     const auctionId = new Types.ObjectId(params.auctionId);
     const key = params.idempotencyKey || randomUUID();
 
-    await this.finance.reserve(userId, amount, auctionId.toString(), key);
+    const walletAfter = await this.finance.reserve(userId, amount, auctionId.toString(), key);
     try {
       const now = new Date();
       let roundEndsAt = auction.roundEndsAt;
@@ -149,6 +149,9 @@ export class AuctionService {
         topBids: effectiveTop,
         lastBids: effectiveLast,
         userTotal,
+        wallet: walletAfter
+          ? { balance: walletAfter.balance, reserved: walletAfter.reserved }
+          : undefined,
       });
       await this.notifyOutbid(
         auction,
