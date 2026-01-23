@@ -210,6 +210,9 @@ function AuctionCard({ a, now, finished }: { a: AuctionSummary; now: number; fin
       <div className="item-main">
         <div className="title">{a.title}</div>
         {a.prizeName && <div className="muted">Приз: {a.prizeName}</div>}
+        {a.remainingPrizes !== undefined && (
+          <div className="muted">Осталось призов: {a.remainingPrizes}</div>
+        )}
         <div className="row muted">
           Раунд {a.currentRound} / {a.rounds}
         </div>

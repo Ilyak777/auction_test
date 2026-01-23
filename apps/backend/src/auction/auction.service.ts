@@ -141,10 +141,13 @@ export class AuctionService {
     return Promise.all(
       items.map(async (a) => {
         const lastBid = await this.bids.lastBid(a._id);
+        const awarded = await this.roundResults.countWinners(a._id);
+        const remainingPrizes = Math.max(0, (a as any).totalPrizes - awarded);
         return {
           _id: a._id.toString(),
           title: a.title,
           prizeName: (a as any).prizeName,
+          remainingPrizes,
           rounds: a.rounds,
           currentRound: a.currentRound,
           status: a.status,
@@ -162,10 +165,13 @@ export class AuctionService {
     const auction = await this.auctions.findByIdLean(id);
     if (!auction) return null;
     const lastBid = await this.bids.lastBid(new Types.ObjectId(id));
+    const awarded = await this.roundResults.countWinners(new Types.ObjectId(id));
+    const remainingPrizes = Math.max(0, (auction as any).totalPrizes - awarded);
     const detail: any = {
       _id: auction._id.toString(),
       title: auction.title,
       prizeName: (auction as any).prizeName,
+      remainingPrizes,
       rounds: auction.rounds,
       currentRound: auction.currentRound,
       status: auction.status,
@@ -192,11 +198,14 @@ export class AuctionService {
     for (const a of list) {
       const topBids = await this.getTopBids(a._id.toString(), a.currentRound);
       const lastBids = await this.getLastBids(a._id.toString(), a.currentRound);
+      const awarded = await this.roundResults.countWinners(a._id);
+      const remainingPrizes = Math.max(0, (a as any).totalPrizes - awarded);
       results.push({
         _id: a._id.toString(),
         title: a.title,
         totalPrizes: (a as any).totalPrizes,
         prizeName: (a as any).prizeName,
+        remainingPrizes,
         rounds: a.rounds,
         currentRound: a.currentRound,
         status: a.status,

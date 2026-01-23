@@ -16,6 +16,7 @@ export type AuctionSummary = {
   _id: string;
   title: string;
   prizeName?: string;
+  remainingPrizes?: number;
   rounds: number;
   currentRound: number;
   status: string;
