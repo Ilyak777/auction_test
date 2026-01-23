@@ -47,7 +47,7 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
             .finally(() => setLoadingResults(false));
         } else {
           const socket = getSocket({ userId: user.id, auctionId: id });
-         socket.on('auction:update', (payload) => {
+          socket.on('auction:update', (payload) => {
             if (payload?.auctionId === id) {
               setAuction((prev) => {
                 if (!prev) return prev;
@@ -72,9 +72,13 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
                 };
               });
               setLoading(false);
-              if (payload.topBids)
-                setTopBids([...payload.topBids].sort((a, b) => b.amount - a.amount).slice(0, 10));
-              if (payload.lastBids) setLastBids(payload.lastBids);
+              if (Object.prototype.hasOwnProperty.call(payload, 'topBids')) {
+                const next = (payload.topBids || []) as { userId: string; amount: number }[];
+                setTopBids([...next].sort((a, b) => b.amount - a.amount).slice(0, 10));
+              }
+              if (Object.prototype.hasOwnProperty.call(payload, 'lastBids')) {
+                setLastBids(payload.lastBids || []);
+              }
               if (payload.type === 'ROUND_STARTED') {
                 setTopBids([]);
                 setLastBids([]);
