@@ -49,7 +49,9 @@ export function AuctionPage({ wallet, onWalletUpdate }: Props) {
           const socket = getSocket({ userId: user.id, auctionId: id });
           socket.off('wallet:update');
           socket.on('wallet:update', (payload) => {
-            if (payload && onWalletUpdate) onWalletUpdate(payload);
+            if (payload && typeof payload.balance === 'number' && onWalletUpdate) {
+              onWalletUpdate({ balance: payload.balance, reserved: payload.reserved ?? 0 });
+            }
           });
           socket.on('auction:update', (payload) => {
             if (payload?.auctionId === id) {

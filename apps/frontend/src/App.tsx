@@ -40,10 +40,19 @@ export default function App() {
         setAuth(auth);
         const user = getUser();
         if (user) {
+          // initial wallet snapshot
+          try {
+            const profile = await api.getProfile();
+            if (profile?.wallet) setWallet(profile.wallet);
+          } catch (_) {}
           const socket = getSocket({ userId: user.id });
           const attach = () => {
             socket.off('wallet:update');
-            socket.on('wallet:update', (payload) => setWallet(payload));
+            socket.on('wallet:update', (payload) => {
+              if (payload && typeof payload.balance === 'number') {
+                setWallet({ balance: payload.balance, reserved: payload.reserved ?? 0 });
+              }
+            });
           };
           attach();
           socket.off('connect', attach);
