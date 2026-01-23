@@ -4,14 +4,9 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BannedGuard } from '../auth/guards/banned.guard';
 import { FinanceService } from '../finance/finance.service';
 import { Types } from 'mongoose';
-import { IsNumber } from 'class-validator';
 import { Req } from '@nestjs/common';
 import { Request } from 'express';
-
-class SetBalanceDto {
-  @IsNumber()
-  amount!: number;
-}
+import { SetBalanceDto } from '../finance/dto/set-balance.dto';
 
 @Controller('wallet')
 @UseGuards(JwtAuthGuard, BannedGuard)

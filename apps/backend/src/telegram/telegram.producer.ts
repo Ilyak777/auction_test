@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { TelegramPayload } from './dto/telegram.types';
 
 @Injectable()
 export class TelegramProducer {
@@ -10,7 +11,7 @@ export class TelegramProducer {
     return (process.env.ENABLE_TELEGRAM_NOTIFICATIONS || 'false').toLowerCase() === 'true';
   }
 
-  async notifyUser(tgId: string, type: string, payload: any) {
+  async notifyUser(tgId: string, type: TelegramPayload['type'], payload: any) {
     if (!this.enabled) return;
     await this.queue.add(
       'notify-user',

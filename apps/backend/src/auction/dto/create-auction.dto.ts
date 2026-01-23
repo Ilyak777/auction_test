@@ -1,23 +1,3 @@
-export type AuctionListDto = {
-  _id: string;
-  title: string;
-  prizeName?: string;
-  totalPrizes?: number;
-  rounds: number;
-  currentRound: number;
-  status: string;
-  roundEndsAt: Date;
-  lastBid?: { userId: string; amount: number };
-};
-
-export type AuctionDetailDto = AuctionListDto & {
-  antiSnipingSeconds?: number;
-  minBid?: number;
-  winnersPerRound?: number;
-  roundDurationMs?: number;
-  totalDurationMs?: number;
-};
-
 import { IsIn, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreateAuctionDto {

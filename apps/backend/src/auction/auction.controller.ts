@@ -7,20 +7,10 @@ import { UserDocument } from '../users/user.schema';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/guards/roles.decorator';
 import { UserRole } from '../users/user.schema';
-import { CreateAuctionDto } from './dto/auction.dto';
-import { IsNumber, IsOptional, IsString } from 'class-validator';
-import { Type } from 'class-transformer';
-import { StatusQueryDto } from './dto/status-query.dto';
+import { CreateAuctionDto } from './dto/create-auction.dto';
+import { StatusQueryDto } from './dto/auction.types';
 import { AuctionStatus } from './schema/auction.schema';
-
-class BidDto {
-  @Type(() => Number)
-  @IsNumber()
-  amount!: number;
-  @IsOptional()
-  @IsString()
-  idempotencyKey?: string;
-}
+import { BidDto } from './dto/bid.dto';
 
 @Controller('auction')
 export class AuctionController {

@@ -3,7 +3,6 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
-import { MetricsMiddleware } from './metrics/metrics.middleware';
 import { json, urlencoded } from 'express';
 
 async function bootstrap() {
@@ -82,9 +81,6 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
     credentials: false,
   });
-
-  const metricsMw = app.get(MetricsMiddleware);
-  app.use(metricsMw.use.bind(metricsMw));
 
   const config = app.get(ConfigService);
   const port = config.get<number>('app.port', 3000);

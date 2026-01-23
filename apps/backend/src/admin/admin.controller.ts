@@ -24,52 +24,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { ConfigService } from '@nestjs/config';
 import { AUCTION_QUEUE } from '../auction/constants';
-import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
-import { Type } from 'class-transformer';
-
-class LoadTestPayload {
-  @IsOptional()
-  @IsString()
-  baseUrl?: string;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  usersCount?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  maxConcurrentUsers?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  bidsPerUser?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  participationRatio?: number;
-
-  @IsOptional()
-  @IsString()
-  duration?: string;
-
-  @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  dryRun?: boolean;
-}
-
-class TestAuthPayload {
-  @IsString()
-  tgId!: string;
-
-  @IsOptional()
-  @IsString()
-  username?: string;
-}
+import { LoadTestPayload, TestAuthPayload } from './dto/load-test.dto';
 
 @Controller('admin')
 @UseGuards(AdminAuthGuard, BannedGuard, RolesGuard)

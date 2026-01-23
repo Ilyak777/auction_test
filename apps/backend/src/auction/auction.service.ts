@@ -7,7 +7,6 @@ import { AuctionStatus } from './schema/auction.schema';
 import { RedisPubSubService } from '../redis/redis-pubsub.service';
 import { randomUUID } from 'crypto';
 import { AuctionScheduler } from './auction.scheduler';
-import { AuctionDetailDto, AuctionListDto } from './dto/auction.dto';
 import { Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from '../database/redis.constants';
 import { RedisClientType } from 'redis';
@@ -21,6 +20,7 @@ import { TelegramService } from '../telegram/telegram.service';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, ClientSession } from 'mongoose';
 import { UserInventoryRepository } from '../users/user-inventory.repository';
+import { AuctionListDto } from './dto/auction.types';
 
 @Injectable()
 export class AuctionService {
