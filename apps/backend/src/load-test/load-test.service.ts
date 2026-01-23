@@ -1,7 +1,6 @@
-import { Injectable, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LoadTestRepository } from './load-test.repository';
-import { LoadTestJob, LoadTestStatus } from './load-test.schema';
 import { RedisPubSubService } from '../redis/redis-pubsub.service';
 
 @Injectable()
@@ -73,4 +72,4 @@ export class LoadTestService {
   }
 }
 
-export { LoadTestJob, LoadTestStatus };
+export { LoadTestJob } from './load-test.schema';

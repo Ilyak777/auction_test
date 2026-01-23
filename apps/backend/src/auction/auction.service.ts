@@ -342,7 +342,7 @@ export class AuctionService {
     const auction = await this.auctions.findById(auctionId);
     if (!auction || auction.status === AuctionStatus.FINISHED) return { status: 'already_finished' };
     await this.auctions.forceFinish(auctionId);
-    await this.finalizeAuction(auctionId);
+    await this.finalizeAuction(auctionId, true);
     await this.pubsub.publish(`${PUBSUB_AUCTION_UPDATE_PREFIX}${auctionId.toString()}`, {
       type: 'AUCTION_FINISHED',
       auctionId: auctionId.toString(),
@@ -598,11 +598,29 @@ export class AuctionService {
       .filter(Boolean);
   }
 
-  private async finalizeAuction(auctionId: Types.ObjectId) {
+  private async finalizeAuction(auctionId: Types.ObjectId, includeCurrentRound = false) {
     const winners = await this.rounds.allWinners(auctionId);
     const participants = await this.bids.distinctParticipants(auctionId);
     const winnerSet = new Set(winners.map((w) => w.toString()));
     const losers = participants.filter((p) => !winnerSet.has(p.toString()));
+    if (includeCurrentRound) {
+      const auction = await this.auctions.findById(auctionId);
+      if (auction) {
+        const roundTotals = await this.bids.totalsByRound(auctionId, auction.currentRound, undefined);
+        for (const row of roundTotals) {
+          winnerSet.add(row._id.toString()); // чтобы не разрезервить победителей текущего раунда если они будут
+        }
+        const losersCurrent = roundTotals
+          .map((t: any) => t._id as Types.ObjectId)
+          .filter((id: Types.ObjectId) => !winnerSet.has(id.toString()));
+        for (const userId of losersCurrent) {
+          const amount = roundTotals.find((t: any) => t._id.toString() === userId.toString())?.total || 0;
+          if (amount > 0) {
+            await this.finance.unreserve(userId, amount, auctionId.toString(), `cancel:${auction.currentRound}`);
+          }
+        }
+      }
+    }
     if (losers.length) {
       await this.finance.unreserveByAuction(auctionId.toString(), losers);
     }

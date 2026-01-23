@@ -119,11 +119,14 @@ export class AdminController {
     return filtered.map((a) => ({
       _id: a._id,
       title: a.title,
+      prizeName: (a as any).prizeName,
       rounds: a.rounds,
       currentRound: a.currentRound,
       status: a.status,
       roundEndsAt: a.roundEndsAt,
+      roundStartedAt: (a as any).roundStartedAt,
       minBid: (a as any).minBid,
+      antiSnipingSeconds: (a as any).antiSnipingSeconds,
     }));
   }
 
