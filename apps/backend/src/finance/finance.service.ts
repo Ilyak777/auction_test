@@ -247,6 +247,13 @@ export class FinanceService {
     return `wallet:${userId.toString()}`;
   }
 
+  async broadcastWallet(userId: Types.ObjectId) {
+    const wallet = await this.walletRepo.findByUserId(userId);
+    if (!wallet) return;
+    await this.updateWalletCache(userId, wallet);
+    await this.publishWalletUpdate(userId, wallet);
+  }
+
   async unreserveByAuction(auctionId: string, userIds: Types.ObjectId[]) {
     if (!userIds.length) return;
     const aggregates = await this.ledgerRepo.aggregateReserveByAuction(auctionId);
