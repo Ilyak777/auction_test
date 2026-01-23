@@ -575,17 +575,14 @@ export class AuctionService {
     if (losers.length) {
       await this.finance.unreserveByAuction(auctionId.toString(), losers);
     }
-    // ensure empty round results are persisted
+    // ensure missing round results are present without overriding existing data
     const auction = await this.auctions.findById(auctionId);
     if (auction) {
       for (let r = 1; r <= auction.rounds; r += 1) {
-        await this.roundResults.upsertResult({
+        await this.roundResults.ensurePlaceholder({
           auctionId,
           roundIndex: r,
           endsAt: auction.roundEndsAt,
-          winners: [],
-          participantsCount: 0,
-          totalBids: 0,
         });
       }
     }

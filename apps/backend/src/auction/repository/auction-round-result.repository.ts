@@ -53,4 +53,23 @@ export class AuctionRoundResultRepository {
       .exec();
     return res?.[0]?.total ?? 0;
   }
+
+  async ensurePlaceholder(data: {
+    auctionId: Types.ObjectId;
+    roundIndex: number;
+    endsAt: Date;
+  }) {
+    await this.model.updateOne(
+      { auctionId: data.auctionId, roundIndex: data.roundIndex },
+      {
+        $setOnInsert: {
+          winners: [],
+          participantsCount: 0,
+          totalBids: 0,
+          endsAt: data.endsAt,
+        },
+      },
+      { upsert: true },
+    );
+  }
 }
