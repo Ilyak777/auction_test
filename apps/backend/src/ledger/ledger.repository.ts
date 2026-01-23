@@ -13,7 +13,7 @@ export class LedgerRepository {
     amount: number,
     idempotencyKey: string,
     refId: string | undefined,
-    session: ClientSession,
+    session?: ClientSession | null,
   ) {
     try {
       await this.ledgerModel.create(
@@ -26,7 +26,7 @@ export class LedgerRepository {
             refId,
           },
         ],
-        { session },
+        session ? { session } : {},
       );
       return true;
     } catch (err: any) {

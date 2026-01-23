@@ -206,21 +206,21 @@ export class FinanceService {
     if (!Number.isFinite(amount) || amount < 0) {
       throw new BadRequestException('Amount must be >= 0');
     }
-    const session = await this.connection.startSession();
-    try {
-      return await session.withTransaction(async () => {
-        const wallet = await this.walletRepo.findByUserId(userId);
-        if (!wallet) throw new BadRequestException('Wallet not found');
-        await this.walletRepo.setBalance(userId, amount, session);
-        await this.ledgerRepo.append(userId, 'DEPOSIT', amount - wallet.balance, 'manual-set', undefined, session);
-        const updated = await this.walletRepo.findByUserId(userId);
-        await this.updateWalletCache(userId, updated);
-        await this.publishWalletUpdate(userId, updated);
-        return updated;
-      });
-    } finally {
-      await session.endSession();
-    }
+    const wallet = await this.walletRepo.findByUserId(userId);
+    if (!wallet) throw new BadRequestException('Wallet not found');
+    await this.walletRepo.setBalance(userId, amount, undefined as any);
+    await this.ledgerRepo.append(
+      userId,
+      'DEPOSIT',
+      amount - wallet.balance,
+      'manual-set',
+      undefined,
+      undefined,
+    );
+    const updated = await this.walletRepo.findByUserId(userId);
+    await this.updateWalletCache(userId, updated);
+    await this.publishWalletUpdate(userId, updated);
+    return updated;
   }
 
   private async updateWalletCache(userId: Types.ObjectId, wallet: any) {
