@@ -22,6 +22,9 @@ export function Home({ wallet }: Props) {
   });
   const [loadStarting, setLoadStarting] = useState(false);
   const [loadResult, setLoadResult] = useState('');
+  const [loadStatus, setLoadStatus] = useState<{ running: boolean; jobId?: string }>({
+    running: false,
+  });
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -66,8 +69,14 @@ export function Home({ wallet }: Props) {
         return copy;
       });
     });
+    socket.on('loadtest:update', (payload: any) => {
+      if (payload && typeof payload.running === 'boolean') {
+        setLoadStatus({ running: payload.running, jobId: payload.jobId });
+      }
+    });
     return () => {
       socket.off('auction:update');
+      socket.off('loadtest:update');
     };
   }, []);
 
@@ -78,6 +87,10 @@ export function Home({ wallet }: Props) {
     setLoadStarting(true);
     setLoadResult('');
     try {
+      if (loadStatus.running) {
+        setLoadResult('Load test already running');
+        return;
+      }
       const res = await api.startLoadTest(loadCfg);
       setLoadResult(JSON.stringify(res));
     } catch (e: any) {
@@ -115,6 +128,9 @@ export function Home({ wallet }: Props) {
         {isAdmin && (
           <div className="card">
             <div className="section-title">Нагрузочный тест (k6)</div>
+            {loadStatus.running && (
+              <div className="muted">Уже запущен (jobId: {loadStatus.jobId || '—'})</div>
+            )}
             <div className="controls">
               <div className="field">
                 <label>Пользователей</label>
@@ -169,7 +185,7 @@ export function Home({ wallet }: Props) {
               </div>
             </div>
             <div className="actions">
-              <button className="btn" onClick={startLoad} disabled={loadStarting}>
+              <button className="btn" onClick={startLoad} disabled={loadStarting || loadStatus.running}>
                 {loadStarting ? 'Запуск...' : 'Старт теста'}
               </button>
               {loadResult && <div className="muted">Ответ: {loadResult}</div>}

@@ -2,10 +2,14 @@ import { Injectable, ForbiddenException, BadRequestException } from '@nestjs/com
 import { Types } from 'mongoose';
 import { LoadTestRepository } from './load-test.repository';
 import { LoadTestJob, LoadTestStatus } from './load-test.schema';
+import { RedisPubSubService } from '../redis/redis-pubsub.service';
 
 @Injectable()
 export class LoadTestService {
-  constructor(private readonly repo: LoadTestRepository) {}
+  constructor(
+    private readonly repo: LoadTestRepository,
+    private readonly pubsub: RedisPubSubService,
+  ) {}
 
   async createJob(params: {
     createdBy: Types.ObjectId;
@@ -17,6 +21,10 @@ export class LoadTestService {
     duration: string;
     adminToken?: string;
   }) {
+    const active = await this.repo.hasActive();
+    if (active.running) {
+      throw new BadRequestException('Load test already running');
+    }
     this.validateParams(params);
 
     const job = await this.repo.createJob({
@@ -31,11 +39,16 @@ export class LoadTestService {
       },
       secretAdminToken: params.adminToken,
     });
+    await this.pubsub.publish('loadtest:update', { running: true, jobId: job._id.toString() });
     return job;
   }
 
   async getJob(id: string) {
     return this.repo.findById(id);
+  }
+
+  async getStatus() {
+    return this.repo.hasActive();
   }
 
   private validateParams(params: {
